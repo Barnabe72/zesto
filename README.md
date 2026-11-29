@@ -27,7 +27,7 @@ En mode `mock`, cliquer sur « Première connexion ou mot de passe oublié ? » 
 3. Créer le fichier `.env` à partir de `.env.example` :
    - pour développer sans risque : `DATA_PROVIDER=mock` (données fictives) ;
    - pour comparer avec Softr sur les vraies données : `DATA_PROVIDER=airtable`, `AIRTABLE_TOKEN=…` et **`LECTURE_SEULE=1`** (les boutons Pointer, Envoyer la demande… répondent « Mode lecture seule » et rien n'est écrit dans Airtable).
-4. `npm run dev` puis ouvrir http://localhost:5173 — ou, sous Windows, **double-cliquer sur `lancer.bat`** (il installe tout au premier lancement, crée un `.env` avec les données fictives et ouvre le navigateur).
+4. `npm run dev` puis ouvrir http://localhost:5173 — ou, sous Windows, **double-cliquer sur `lancer.bat`** (il installe tout au premier lancement, crée un `.env` avec les données fictives et ouvre le navigateur). Pour les vraies données en lecture seule : **`lancer-vraies-donnees.bat`** (demande le jeton Airtable au premier lancement, vérifie la connexion puis démarre).
 5. Après une correction : `git add -A && git commit -m "…" && git push`. Avant de reprendre : `git pull`.
 
 Le fichier `.env` (jeton Airtable) reste sur l'ordinateur : il n'est jamais envoyé sur GitHub.
