@@ -36,6 +36,11 @@ if not defined PRET (
   >> .env echo LECTURE_SEULE=1
 )
 
+rem Ferme une ancienne ZESTO restee ouverte (ports 5173 et 3000)
+for %%P in (5173 3000) do (
+  for /f "tokens=5" %%I in ('netstat -ano ^| findstr /r /c:":%%P .*LISTENING"') do taskkill /PID %%I /F >nul 2>nul
+)
+
 echo.
 echo ZESTO demarre sur http://localhost:5173 - pour arreter : fermez cette fenetre.
 echo.
