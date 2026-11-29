@@ -5,6 +5,9 @@ import fs from "node:fs";
 import { config } from "./config.js";
 import { api } from "./routes.js";
 import { startScheduler } from "./push.js";
+import { initialiserCompteAdmin } from "./auth.js";
+
+await initialiserCompteAdmin();
 
 const app = express();
 app.disable("x-powered-by");

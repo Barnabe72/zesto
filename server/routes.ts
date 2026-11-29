@@ -11,6 +11,7 @@ import {
   envoyerLien,
   login,
   logout,
+  motDePasseParDefaut,
   oublierSession,
   requireRole,
   requireUser,
@@ -43,7 +44,12 @@ api.use(requireUser);
 
 api.post("/auth/changer-mot-de-passe", wrap(changerMotDePasse));
 
-api.get("/me", (req, res) => res.json({ ...req.user, push: push.isSubscribed(req.user!.email) }));
+api.get(
+  "/me",
+  wrap(async (req, res) =>
+    res.json({ ...req.user, push: push.isSubscribed(req.user!.email), mdpParDefaut: await motDePasseParDefaut(req.user!.email) }),
+  ),
+);
 
 // --- Accueil ---
 api.get(

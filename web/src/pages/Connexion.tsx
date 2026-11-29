@@ -107,8 +107,10 @@ function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }
         </label>
         <input
           id="email"
-          type="email"
+          type="text"
           required
+          autoCapitalize="none"
+          spellCheck={false}
           autoComplete="username"
           inputMode="email"
           className="champ"

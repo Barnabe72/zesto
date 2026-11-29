@@ -3,6 +3,7 @@
 
 import { useMemo, useState } from "react";
 import { KeyRound, Search, Link2, Mail, Copy, Check, ShieldCheck, Tablet, UserRound, LockKeyhole, UserX, Wand2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useSession } from "../session";
 import { Bouton, EnTete, Erreur, Fenetre, useDonnees, useToast } from "../components/ui";
@@ -129,6 +130,12 @@ export default function Comptes() {
           </div>
         ))}
       </div>
+
+      {me?.mdpParDefaut && (
+        <div className="rounded-xl border border-brique-500/30 bg-brique-50 px-4 py-3 text-sm text-brique-600">
+          Vous utilisez encore le mot de passe par défaut « admin ». Changez-le dans <Link to="/compte" className="font-semibold underline">Votre compte</Link>.
+        </div>
+      )}
 
       {data && !data.smtp && (
         <div className="rounded-xl border border-soleil-500/30 bg-soleil-50 px-4 py-3 text-sm text-soleil-600">

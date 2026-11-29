@@ -9,7 +9,7 @@ import { SignJWT, jwtVerify } from "jose";
 import nodemailer from "nodemailer";
 import { config, SERVICES_BACK_OFFICE } from "./config.js";
 import { repo } from "./data/index.js";
-import { changeLe, definirMotDePasse, noterConnexion, verifierMotDePasse, verifierRegle } from "./credentials.js";
+import { aUnMotDePasse, changeLe, definirMotDePasse, noterConnexion, verifierMotDePasse, verifierRegle } from "./credentials.js";
 import type { Role, SessionUser } from "../shared/types.js";
 
 const key = new TextEncoder().encode(config.sessionSecret);
@@ -59,6 +59,22 @@ export async function buildSessionUser(email: string): Promise<SessionUser | nul
     service: salarie ? emp!.service?.trim() ?? null : null,
     roles,
   };
+}
+
+// --- Compte administrateur local « admin » ---
+// Identifiant « admin » (sans e-mail), activé par ADMIN_EMAILS=admin.
+// Hors production uniquement : créé au démarrage avec le mot de passe « admin », à changer dans « Votre compte ».
+// En production, aucun mot de passe par défaut n'est créé.
+export const COMPTE_ADMIN = "admin";
+const MDP_PAR_DEFAUT = "admin";
+export async function initialiserCompteAdmin() {
+  if (config.isProd || !config.admins.includes(COMPTE_ADMIN) || aUnMotDePasse(COMPTE_ADMIN)) return;
+  await definirMotDePasse(COMPTE_ADMIN, MDP_PAR_DEFAUT);
+  console.log(`[admin] Compte « ${COMPTE_ADMIN} » créé avec le mot de passe par défaut : changez-le dans « Votre compte ».`);
+}
+/** Vrai tant que le compte « admin » garde le mot de passe par défaut. */
+export async function motDePasseParDefaut(email: string) {
+  return email === COMPTE_ADMIN && (await verifierMotDePasse(COMPTE_ADMIN, MDP_PAR_DEFAUT));
 }
 
 // --- Cache des sessions (évite de relire Airtable à chaque requête) ---
@@ -122,7 +138,8 @@ export function requireRole(...roles: Role[]) {
 export async function login(req: Request, res: Response) {
   const email = normEmail(req.body?.email);
   const motDePasse = String(req.body?.motDePasse ?? "");
-  if (!emailValide(email) || !motDePasse) return res.status(400).json({ error: "E-mail et mot de passe obligatoires" });
+  // « admin » : identifiant du compte administrateur local (sans adresse e-mail)
+  if (!(emailValide(email) || email === COMPTE_ADMIN) || !motDePasse) return res.status(400).json({ error: "E-mail et mot de passe obligatoires" });
   if (!limiter(`login:${email}`, 8) || !limiter(`login-ip:${req.ip}`, 30)) {
     return res.status(429).json({ error: "Trop de tentatives. Réessayez dans 15 minutes ou réinitialisez votre mot de passe." });
   }

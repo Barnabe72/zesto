@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { api } from "./api";
 import type { Role, SessionUser } from "@shared/types";
 
-type Me = SessionUser & { push: boolean };
+type Me = SessionUser & { push: boolean; mdpParDefaut?: boolean };
 const Ctx = createContext<{ me: Me | null; chargement: boolean; rafraichir: () => Promise<void> }>({
   me: null,
   chargement: true,
