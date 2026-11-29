@@ -16,7 +16,10 @@ E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`). Premier accè
 - Le navigateur ne parle jamais à Airtable : la clé reste côté serveur.
 - Toute règle d'accès est vérifiée dans `server/routes.ts`, jamais seulement dans le front.
 - Dates « du jour » toujours calculées à l'heure de Paris (`server/time.ts`).
-- Charte : fond crème `creme` (#FAF6EE), accent `sauge`, titres Fraunces, composants uniquement via `web/src/components/ui.tsx`. Ne pas introduire d'autres couleurs en dur.
+- **Reproduction à l'identique de Softr** (design « Nuit et ambre ») : ne rien inventer, s'aligner sur le code des blocs Softr. Ne jamais modifier l'app Softr (lecture seule).
+- Charte (`tailwind.config.js`) : barre latérale `nuit` (#1E2340), fond `creme` (#FBF7F0), principal `accent` (ambre #B35A14), police Inter, classe `.carte` (blanc, bordure #ECE3D6, rayon 16 px). Composants communs dans `web/src/components/ui.tsx`.
+- Calculs repris de Softr dans `shared/calculs.ts` (semaine WEEKNUM d'Airtable, cumul Cadre si poste « responsable », anniversaires).
+- Ne jamais écrire dans Airtable pendant les tests sans l'accord de Barnabé : utiliser `DATA_PROVIDER=mock` ou `LECTURE_SEULE=1`.
 - Nouveau champ Airtable : l'ajouter au mapping de `airtable.ts`, au type dans `shared/types.ts` et au jeu `mock.ts`.
 
 ## Bases Airtable
@@ -31,4 +34,4 @@ E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`). Premier accè
 - `direction` : service Direction → envoi de notifications manuelles.
 
 ## Vérifier
-`npm run typecheck && npm run build`, puis `DATA_PROVIDER=mock npm run dev`.
+`npm run typecheck && npm run build`, puis `DATA_PROVIDER=mock npm run dev`. Démo hors-ligne : `npm run build:demo`.
