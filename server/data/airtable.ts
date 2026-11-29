@@ -1,0 +1,397 @@
+// Implémentation Airtable du Repository.
+// Les noms de tables et de champs sont ceux de la base, relevés depuis l'app Softr (nov. 2026).
+
+import { config } from "../config.js";
+import {
+  attachments,
+  bool,
+  create,
+  dateOnly,
+  find,
+  firstImage,
+  num,
+  selectAll,
+  str,
+  text,
+  textOrNull,
+  update,
+  type AirtableRecord,
+} from "../airtable/client.js";
+import { grouperAnniversaires, moisJourNaissance } from "../../shared/calculs.js";
+import type { Repository } from "./repository.js";
+import type {
+  ArticleStock,
+  Communication,
+  Contrat,
+  DemandeConge,
+  Employee,
+  Mouvement,
+  Pointage,
+  RecapSemaine,
+} from "../../shared/types.js";
+
+const RH = () => config.airtable.baseRh;
+const COM = () => config.airtable.baseCommunication;
+const STOCK = () => config.airtable.baseStock;
+
+const T = {
+  salaries: "Salarié(e)s",
+  pointeuse: "Pointeuse",
+  recap: "Récapitulatif semaine",
+  conges: "Demande de congés",
+  contrat: "Contrat",
+  communications: "Communications entreprise",
+  stock: "Stock",
+  mouvement: "Mouvement",
+  salariesCom: "Salarié(e)s actif communication",
+};
+
+// --- Cache court des salarié(e)s (id -> nom) : l'API renvoie des ids pour les champs liés ---
+let employeeCache: { at: number; records: AirtableRecord[] } | null = null;
+async function allEmployees(): Promise<AirtableRecord[]> {
+  if (employeeCache && Date.now() - employeeCache.at < 5 * 60_000) return employeeCache.records;
+  const records = await selectAll(RH(), T.salaries);
+  employeeCache = { at: Date.now(), records };
+  return records;
+}
+async function employeeNames(): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  for (const r of await allEmployees()) {
+    map.set(r.id, [text(r.fields["Prénom"]), text(r.fields["Nom"])].filter(Boolean).join(" "));
+  }
+  return map;
+}
+
+function toEmployee(r: AirtableRecord, responsableName: string | null = null): Employee {
+  const f = r.fields;
+  return {
+    id: r.id,
+    prenom: text(f["Prénom"]),
+    nom: text(f["Nom"]),
+    email: textOrNull(f["E-mail"]),
+    email2: textOrNull(f["E-mail 2"]),
+    service: textOrNull(f["Service"]),
+    statut: textOrNull(f["Statut"]),
+    poste: textOrNull(f["Poste "]),
+    anciennete: textOrNull(f["Ancienneté"]),
+    pointageDistance: text(f["Pointage distance"]) === "Oui",
+    photoUrl: firstImage(f["Photo de profil"]),
+    dateNaissance: textOrNull(f["Date de naissance"]),
+    telephone: textOrNull(f["Téléphone perso"]),
+    adresse: textOrNull(f["Adresse postale"]),
+    responsable: responsableName,
+    emailResponsable: textOrNull(f["E-mail responsable"]),
+    fermerSeul: bool(f["Autorisé(e) à fermer seul(e) le soir"]),
+    prioritaireOuverture: bool(f["Prioritaire pour l'ouverture (7h)"]),
+    remplacantOuverture: bool(f[" Remplaçant d'ouverture"]),
+    securiteStricte: bool(f["Ne doit jamais être seul(e) (Sécurité stricte)"]),
+    cumulHeuresMajorees: num(f["Cumul de Compteur d'heure majoré"]),
+    cumulHeuresMajoreesCadre: num(f["Cumul de Compteur d'heure majoré Cadre"]),
+  };
+}
+
+function toPointage(r: AirtableRecord, names: Map<string, string>): Pointage {
+  const f = r.fields;
+  const ids = Array.isArray(f["Salarié(e)s"]) ? (f["Salarié(e)s"] as string[]) : [];
+  return {
+    id: r.id,
+    salarie: ids.map((id) => names.get(id) ?? "").filter(Boolean).join(", "),
+    date: dateOnly(f["Date"]) ?? "",
+    arrivee: textOrNull(f["Arrivé"]),
+    sortie: textOrNull(f["Sortie"]),
+    pause: textOrNull(f["Pause"]),
+    service: textOrNull(f["Service"]),
+    etiquette: textOrNull(f["Etiquette"]),
+    photoUrl: firstImage(f["Photo de profil (à partir de Salarié(e)s)"]),
+    commentaireSalarie: text(f["Commentaire salarié(e)"]),
+    commentaireManager: text(f["Commentaire manager"]),
+    validationManager: bool(f["Validation du manager"]),
+    tempsTravaille: num(f["Temps travaillé (h:mm)"]),
+  };
+}
+
+const dayFormula = (date: string) => `DATETIME_FORMAT({Date},'YYYY-MM-DD')=${str(date)}`;
+const emailFormula = (field: string, email: string) =>
+  `FIND(${str(email.toLowerCase())}, LOWER(ARRAYJOIN({${field}}, ",")))`;
+const emailsOf = (v: unknown) =>
+  text(v)
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+
+
+function toRecap(r: { id: string; fields: Record<string, unknown> }): RecapSemaine {
+  const f = r.fields;
+  return {
+    id: r.id,
+    semaine: text(f["Semaine"]),
+    premierJour: dateOnly(f["Date 1er jour de la semaine"]),
+    tempsTravaille: num(f["Temps travaillé"]),
+    heuresTheoriques: num(f["Heure hebdomadaire théorique"]),
+    compteurHeures: num(f["Compteur d'heure"]),
+    compteurMajore: num(f["Compteur d'heure marjoré"]),
+    heuresNuit: num(f["Cumul de Heure de nuit réalisé (à partir de Pointeuse)"]),
+    majorationParTranche: textOrNull(f["Majoration heure supplémentaire par tranche"]),
+    commentaire: text(f["Commentaire"]),
+  };
+}
+
+export const airtableRepository: Repository = {
+  async findEmployeeByEmail(email) {
+    const e = email.toLowerCase();
+    const records = await selectAll(RH(), T.salaries, {
+      filterByFormula: `OR(LOWER({E-mail})=${str(e)}, LOWER({E-mail 2})=${str(e)})`,
+      maxRecords: 1,
+    });
+    return records[0] ? toEmployee(records[0]) : null;
+  },
+
+  async getEmployee(id) {
+    const r = await find(RH(), T.salaries, id).catch(() => null);
+    if (!r) return null;
+    const respIds = Array.isArray(r.fields["Responsable"]) ? (r.fields["Responsable"] as string[]) : [];
+    const names = respIds.length ? await employeeNames() : new Map<string, string>();
+    const responsable = respIds.map((i) => names.get(i)).filter(Boolean).join(", ") || null;
+    return toEmployee(r, responsable);
+  },
+
+  async listBirthdays(today) {
+    const personnes: { id: string; name: string; md: string }[] = [];
+    for (const r of await allEmployees()) {
+      if (text(r.fields["Statut"]).toLowerCase() !== "actif") continue;
+      const name = [text(r.fields["Prénom"]), text(r.fields["Nom"])].filter(Boolean).join(" ");
+      const md = moisJourNaissance(text(r.fields["Date de naissance"]));
+      if (name && md) personnes.push({ id: r.id, name, md });
+    }
+    return grouperAnniversaires(personnes, today);
+  },
+
+  async listPointagesForDay(date) {
+    const [records, names] = await Promise.all([
+      selectAll(RH(), T.pointeuse, { filterByFormula: dayFormula(date) }),
+      employeeNames(),
+    ]);
+    return records.map((r) => ({ ...toPointage(r, names), emails: emailsOf(r.fields["E-mail"]) }));
+  },
+
+  async listMyPointagesForDay(email, date) {
+    const [records, names] = await Promise.all([
+      selectAll(RH(), T.pointeuse, { filterByFormula: `AND(${dayFormula(date)}, ${emailFormula("E-mail", email)})` }),
+      employeeNames(),
+    ]);
+    return records
+      .filter((r) => emailsOf(r.fields["E-mail"]).includes(email.toLowerCase()))
+      .map((r) => toPointage(r, names));
+  },
+
+  async listMyPointagesBetween(email, from, to) {
+    const formula = `AND(NOT(IS_BEFORE({Date}, ${str(from)})), NOT(IS_AFTER({Date}, ${str(to)})), ${emailFormula("E-mail", email)})`;
+    const [records, names] = await Promise.all([
+      selectAll(RH(), T.pointeuse, { filterByFormula: formula, sort: [{ field: "Date", direction: "asc" }] }),
+      employeeNames(),
+    ]);
+    return records
+      .filter((r) => emailsOf(r.fields["E-mail"]).includes(email.toLowerCase()))
+      .map((r) => toPointage(r, names));
+  },
+
+  async getPointage(id) {
+    const r = await find(RH(), T.pointeuse, id).catch(() => null);
+    if (!r) return null;
+    return { ...toPointage(r, await employeeNames()), emails: emailsOf(r.fields["E-mail"]) };
+  },
+
+  async setArrivee(id, iso) {
+    return toPointage(await update(RH(), T.pointeuse, id, { "Arrivé": iso }), await employeeNames());
+  },
+  async setSortie(id, iso) {
+    return toPointage(await update(RH(), T.pointeuse, id, { Sortie: iso }), await employeeNames());
+  },
+  async setPause(id, pause, commentaire) {
+    const r = await update(RH(), T.pointeuse, id, { Pause: pause, "Commentaire salarié(e)": commentaire });
+    return toPointage(r, await employeeNames());
+  },
+
+  async listMyRecaps(email) {
+    const records = await selectAll(RH(), T.recap, {
+      // Comme Softr : les 8 dernières semaines dont le 1er jour est passé
+      // (la base contient des semaines pré-générées jusqu'en 2029).
+      filterByFormula: `AND(${emailFormula("E-mail", email)}, {Date 1er jour de la semaine}, IS_BEFORE({Date 1er jour de la semaine}, TODAY()))`,
+      sort: [{ field: "Date 1er jour de la semaine", direction: "desc" }],
+      maxRecords: 8,
+    });
+    return records.filter((r) => emailsOf(r.fields["E-mail"]).includes(email.toLowerCase())).map(toRecap);
+  },
+
+  async listMyRecapsForWeek(email, semaine) {
+    const records = await selectAll(RH(), T.recap, {
+      filterByFormula: `AND(${emailFormula("E-mail", email)}, {Semaine} = ${str(semaine)})`,
+      maxRecords: 20,
+    });
+    return records.filter((r) => emailsOf(r.fields["E-mail"]).includes(email.toLowerCase())).map(toRecap);
+  },
+
+  async listMyConges(email) {
+    const records = await selectAll(RH(), T.conges, {
+      filterByFormula: emailFormula("E-mail salarié(e)s", email),
+      sort: [{ field: "Date de début", direction: "desc" }],
+    });
+    return records
+      .filter((r) => emailsOf(r.fields["E-mail salarié(e)s"]).includes(email.toLowerCase()))
+      .map(toConge);
+  },
+
+  async createConge(employeeId, d) {
+    const fields: Record<string, unknown> = {
+      "Date de début": d.dateDebut,
+      "Date de fin": d.dateFin,
+      "Salarié(e)s": [employeeId],
+      "Nature des congés": d.nature,
+      "Statut responsable": "En attente",
+    };
+    if (d.commentaire) fields["Commentaire"] = d.commentaire;
+    if (d.nombreJours != null) fields["Nombre de jours posé"] = d.nombreJours;
+    return toConge(await create(RH(), T.conges, fields));
+  },
+
+  async listMyContrats(employeeId) {
+    const emp = await find(RH(), T.salaries, employeeId).catch(() => null);
+    const ids = emp && Array.isArray(emp.fields["Contrat"]) ? (emp.fields["Contrat"] as string[]) : [];
+    if (!ids.length) return [];
+    const records = await selectAll(RH(), T.contrat, {
+      filterByFormula: `OR(${ids.map((id) => `RECORD_ID()=${str(id)}`).join(",")})`,
+      sort: [{ field: "Date d'embauche", direction: "desc" }],
+    });
+    const jours: [string, string][] = [
+      ["Lundi Arrivé", "Lundi départ"],
+      ["Mardi arrivé", "Mardi départ"],
+      ["Mercredi arrivé", "mercredi départ"],
+      ["Jeudi arrivé", "Jeudi départ"],
+      ["Vendredi arrivé", "Vendredi départ"],
+      ["Samedi arrivé", "Samedi départ"],
+      ["Dimanche arrivé", "Dimanche départ"],
+    ];
+    return records.map((r): Contrat => ({
+      id: r.id,
+      reference: text(r.fields["Référence contrat"]) || "Contrat",
+      type: textOrNull(r.fields["Type de contrat"]),
+      statut: textOrNull(r.fields["Statut du contrat"]),
+      tempsHebdo: textOrNull(r.fields["Temps de travaille hebdomadaire"]),
+      dateEmbauche: dateOnly(r.fields["Date d'embauche"]),
+      dateSortie: dateOnly(r.fields["Date de sortie"]),
+      horaires: jours.map(([a, d]) => ({ arrivee: num(r.fields[a]), depart: num(r.fields[d]) })),
+    }));
+  },
+
+  async listCommunications() {
+    const records = await selectAll(COM(), T.communications, {
+      sort: [{ field: "Date de publication", direction: "desc" }],
+    });
+    return records.map((r): Communication => ({
+      id: r.id,
+      nom: text(r.fields["Nom"]) || "Sans titre",
+      type: textOrNull(r.fields["Type"]),
+      datePublication: dateOnly(r.fields["Date de publication"]),
+      resume: text(r.fields["Résumé TOP 15"]),
+      message: text(r.fields["Message"]),
+      pieces: attachments(r.fields["PJ"]).map(({ url, filename, size }) => ({ url, filename, size })),
+    }));
+  },
+
+  async listArticles() {
+    const records = await selectAll(STOCK(), T.stock, { sort: [{ field: "Nom", direction: "asc" }] });
+    return records.map((r): ArticleStock => ({
+      id: r.id,
+      nom: text(r.fields["Nom"]),
+      notes: text(r.fields["Notes"]),
+      imageUrl: firstImage(r.fields["Pièces jointes"]),
+      stockActuel: num(r.fields["Stock Actuel"]),
+      seuilCritique: num(r.fields["Seuil Critique"]),
+      statutCommande: textOrNull(r.fields["Statut Commande"]),
+    }));
+  },
+
+  async listMouvements() {
+    const [records, articles] = await Promise.all([
+      selectAll(STOCK(), T.mouvement, { sort: [{ field: "Date de création", direction: "desc" }], maxRecords: 200 }),
+      selectAll(STOCK(), T.stock, { fields: ["Nom"] }),
+    ]);
+    const names = new Map(articles.map((a) => [a.id, text(a.fields["Nom"])]));
+    return records.map((r) => toMouvement(r, names));
+  },
+
+  async createMouvement(m, emailDemandeur) {
+    const fields: Record<string, unknown> = { Inventaire: [m.articleId], Statut: m.statut, Nombre: m.nombre };
+    if (emailDemandeur) {
+      const [demandeur] = await selectAll(STOCK(), T.salariesCom, {
+        filterByFormula: `LOWER({E-mail})=${str(emailDemandeur.toLowerCase())}`,
+        maxRecords: 1,
+        fields: ["E-mail"],
+      });
+      if (demandeur) fields["Salarié(e)s actif communication"] = [demandeur.id];
+    }
+    const r = await create(STOCK(), T.mouvement, fields);
+    const article = await find(STOCK(), T.stock, m.articleId).catch(() => null);
+    return toMouvement(r, new Map(article ? [[article.id, text(article.fields["Nom"])]] : []));
+  },
+
+  async listCongeStatusChanges(sinceIso) {
+    const records = await selectAll(RH(), T.conges, {
+      filterByFormula: `AND(OR({Statut responsable}="Validé",{Statut responsable}="Refusé"), IS_AFTER(LAST_MODIFIED_TIME({Statut responsable}), ${str(sinceIso)}))`,
+      fields: ["Statut responsable", "E-mail salarié(e)s", "Date de début", "Date de fin"],
+    });
+    return records.flatMap((r) =>
+      emailsOf(r.fields["E-mail salarié(e)s"]).map((email) => ({
+        id: r.id,
+        email,
+        statut: text(r.fields["Statut responsable"]),
+        dateDebut: dateOnly(r.fields["Date de début"]),
+        dateFin: dateOnly(r.fields["Date de fin"]),
+        changedAt: new Date().toISOString(),
+      })),
+    );
+  },
+
+  async listCommunicationsSince(sinceIso) {
+    const records = await selectAll(COM(), T.communications, {
+      filterByFormula: `IS_AFTER(CREATED_TIME(), ${str(sinceIso)})`,
+    });
+    return records.map((r): Communication => ({
+      id: r.id,
+      nom: text(r.fields["Nom"]) || "Nouvelle communication",
+      type: textOrNull(r.fields["Type"]),
+      datePublication: dateOnly(r.fields["Date de publication"]),
+      resume: text(r.fields["Résumé TOP 15"]),
+      message: text(r.fields["Message"]),
+      pieces: [],
+    }));
+  },
+};
+
+function toConge(r: AirtableRecord): DemandeConge {
+  const f = r.fields;
+  return {
+    id: r.id,
+    dateDebut: dateOnly(f["Date de début"]),
+    dateFin: dateOnly(f["Date de fin"]),
+    nature: textOrNull(f["Nature des congés"]),
+    statut: textOrNull(f["Statut responsable"]),
+    commentaire: text(f["Commentaire"]),
+    commentaireManager: text(f["Commentaire manager"]),
+    nombreJours: num(f["Nombre de jours posé"]),
+    dateCreation: textOrNull(f["Date de création"]) ?? r.createdTime,
+  };
+}
+
+function toMouvement(r: AirtableRecord, articles: Map<string, string>): Mouvement {
+  const ids = Array.isArray(r.fields["Inventaire"]) ? (r.fields["Inventaire"] as string[]) : [];
+  return {
+    id: r.id,
+    nom: text(r.fields["Nom du mouvement"]),
+    article: ids.map((i) => articles.get(i)).filter(Boolean).join(", ") || null,
+    statut: textOrNull(r.fields["Statut"]),
+    nombre: num(r.fields["Nombre"]),
+    dateCreation: textOrNull(r.fields["Date de création"]) ?? r.createdTime,
+  };
+}
