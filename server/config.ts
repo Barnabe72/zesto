@@ -9,6 +9,8 @@ function list(value: string | undefined): string[] {
 
 export const config = {
   provider: (process.env.DATA_PROVIDER ?? "mock") as "airtable" | "mock",
+  // LECTURE_SEULE=1 : aucune écriture dans Airtable (pour tester sur son ordinateur avec les vraies données)
+  lectureSeule: process.env.LECTURE_SEULE === "1",
   port: Number(process.env.PORT ?? 3000),
   appUrl: (process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, ""),
   sessionSecret: process.env.SESSION_SECRET ?? "",

@@ -81,7 +81,20 @@ export async function find(baseId: string, table: string, id: string): Promise<A
   return call<AirtableRecord>(baseId, `${encodeURIComponent(table)}/${id}`);
 }
 
+
+/** Refuse toute écriture quand LECTURE_SEULE=1 (tests avec les vraies données sans rien modifier). */
+export class LectureSeuleError extends Error {
+  status = 403;
+  constructor() {
+    super("Mode lecture seule : rien n'est enregistré dans Airtable.");
+  }
+}
+function verifierEcriture() {
+  if (config.lectureSeule) throw new LectureSeuleError();
+}
+
 export async function update(baseId: string, table: string, id: string, fields: Record<string, unknown>) {
+  verifierEcriture();
   return call<AirtableRecord>(baseId, `${encodeURIComponent(table)}/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ fields, typecast: true }),
@@ -89,6 +102,7 @@ export async function update(baseId: string, table: string, id: string, fields: 
 }
 
 export async function create(baseId: string, table: string, fields: Record<string, unknown>) {
+  verifierEcriture();
   return call<AirtableRecord>(baseId, encodeURIComponent(table), {
     method: "POST",
     body: JSON.stringify({ fields, typecast: true }),

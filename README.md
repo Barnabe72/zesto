@@ -20,6 +20,20 @@ En mode `mock`, cliquer sur « Première connexion ou mot de passe oublié ? » 
 | `ines@exemple.fr` | Communication |
 | `b.romagne@gmail.com` | Tablette 2 (pointeuse partagée) |
 
+## Travailler sur son ordinateur portable
+
+1. Installer [Node.js 22 LTS](https://nodejs.org), [Git](https://git-scm.com) et [VS Code](https://code.visualstudio.com) (avec l'extension Claude Code pour corriger avec Claude).
+2. Récupérer le code : `git clone https://github.com/Barnabe72/zesto.git` puis `cd zesto && npm install`.
+3. Créer le fichier `.env` à partir de `.env.example` :
+   - pour développer sans risque : `DATA_PROVIDER=mock` (données fictives) ;
+   - pour comparer avec Softr sur les vraies données : `DATA_PROVIDER=airtable`, `AIRTABLE_TOKEN=…` et **`LECTURE_SEULE=1`** (les boutons Pointer, Envoyer la demande… répondent « Mode lecture seule » et rien n'est écrit dans Airtable).
+4. `npm run dev` puis ouvrir http://localhost:5173.
+5. Après une correction : `git add -A && git commit -m "…" && git push`. Avant de reprendre : `git pull`.
+
+Le fichier `.env` (jeton Airtable) reste sur l'ordinateur : il n'est jamais envoyé sur GitHub.
+
+En mode Airtable sans SMTP, le lien pour choisir son mot de passe s'affiche dans le terminal où tourne `npm run dev`.
+
 ## Brancher Airtable
 
 1. Créer un jeton personnel Airtable avec les scopes `data.records:read` et `data.records:write`, et l'accès aux 3 bases :

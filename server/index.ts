@@ -38,6 +38,6 @@ if (fs.existsSync(dist)) {
 }
 
 app.listen(config.port, () => {
-  console.log(`ZESTO (L'atelier du ferment) sur :${config.port} (données : ${config.provider})`);
+  console.log(`ZESTO (L'atelier du ferment) sur :${config.port} (données : ${config.provider}${config.lectureSeule ? ", lecture seule" : ""})`);
   startScheduler();
 });

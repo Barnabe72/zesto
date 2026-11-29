@@ -6,6 +6,7 @@ import { changerMotDePasse, definirDepuisLien, demanderLien, login, logout, requ
 import { isIsoDate, parisToday } from "./time.js";
 import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type Pointage } from "../shared/types.js";
 import { calculerHeures, weekKey } from "../shared/calculs.js";
+import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
 
 export const api = Router();
@@ -246,7 +247,7 @@ function httpError(status: number, message: string) {
   return new HttpError(status, message);
 }
 api.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  if (err instanceof HttpError || err instanceof LectureSeuleError) return res.status(err.status).json({ error: err.message });
   console.error(err);
   res.status(502).json({ error: config.isProd ? "Erreur de communication avec la base de données" : String((err as Error).message) });
 });
