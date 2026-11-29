@@ -20,6 +20,8 @@ export interface Repository {
   // Salarié(e)s
   findEmployeeByEmail(email: string): Promise<Employee | null>;
   getEmployee(id: string): Promise<Employee | null>;
+  /** Salarié(e)s au statut « Actif » (page « Comptes » des administrateurs). */
+  listActiveEmployees(): Promise<Employee[]>;
   listBirthdays(today: string): Promise<Anniversaires>;
 
   // Pointeuse (les e-mails servent aux contrôles d'accès et aux notifications, jamais envoyés au front)

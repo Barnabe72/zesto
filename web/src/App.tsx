@@ -14,6 +14,7 @@ import Informations from "./pages/Informations";
 import Communication from "./pages/Communication";
 import CommandeCommunication from "./pages/CommandeCommunication";
 import Compte from "./pages/Compte";
+import Comptes from "./pages/Comptes";
 
 export default function App() {
   const { pathname } = useLocation();
@@ -50,6 +51,7 @@ function Portail() {
                 <Route path="/communication" element={page(<Communication />)} />
                 <Route path="/commande-communication" element={page(<CommandeCommunication />)} />
                 <Route path="/compte" element={<Compte />} />
+                <Route path="/admin" element={aRole(me, "admin") ? <Comptes /> : <Navigate to="/" replace />} />
                 {/* Anciennes adresses Softr (favoris des salarié(e)s) */}
                 <Route path="/mon-planning" element={<Navigate to="/planning" replace />} />
                 <Route path="/mes-cong-s" element={<Navigate to="/conges" replace />} />

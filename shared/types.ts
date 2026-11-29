@@ -1,7 +1,7 @@
 // Types métier partagés entre le front et l'API.
 // Ils ne dépendent pas d'Airtable : la future implémentation Supabase renverra les mêmes objets.
 
-export type Role = "backOffice" | "distance" | "tablette1" | "tablette2" | "direction";
+export type Role = "backOffice" | "distance" | "tablette1" | "tablette2" | "direction" | "admin";
 
 export interface SessionUser {
   email: string;
@@ -165,3 +165,14 @@ export interface NouveauMouvement {
 }
 
 export const PAUSE_OPTIONS = ["0", ...Array.from({ length: 30 }, (_, i) => String(15 + i * 5))];
+
+/** Ligne de la page « Comptes » (administrateurs). */
+export interface CompteAdmin {
+  email: string;
+  nom: string;
+  service: string | null;
+  type: "salarie" | "tablette" | "admin";
+  roles: Role[];
+  motDePasseLe: string | null; // ISO, date de création / dernier changement ; null = pas de mot de passe
+  derniereConnexion: string | null; // ISO
+}

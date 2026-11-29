@@ -147,6 +147,10 @@ export const airtableRepository: Repository = {
     return records[0] ? toEmployee(records[0]) : null;
   },
 
+  async listActiveEmployees() {
+    return (await allEmployees()).filter((r) => text(r.fields["Statut"]).toLowerCase() === "actif").map((r) => toEmployee(r));
+  },
+
   async getEmployee(id) {
     const r = await find(RH(), T.salaries, id).catch(() => null);
     if (!r) return null;

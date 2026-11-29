@@ -9,7 +9,7 @@ import { SignJWT, jwtVerify } from "jose";
 import nodemailer from "nodemailer";
 import { config, SERVICES_BACK_OFFICE } from "./config.js";
 import { repo } from "./data/index.js";
-import { changeLe, definirMotDePasse, verifierMotDePasse, verifierRegle } from "./credentials.js";
+import { changeLe, definirMotDePasse, noterConnexion, verifierMotDePasse, verifierRegle } from "./credentials.js";
 import type { Role, SessionUser } from "../shared/types.js";
 
 const key = new TextEncoder().encode(config.sessionSecret);
@@ -35,6 +35,7 @@ export async function buildSessionUser(email: string): Promise<SessionUser | nul
   const roles: Role[] = [];
   if (config.tablette1.includes(e)) roles.push("tablette1");
   if (config.tablette2.includes(e)) roles.push("tablette2");
+  if (config.admins.includes(e)) roles.push("admin");
 
   const emp = await repo.findEmployeeByEmail(e);
   const actif = emp && norm(emp.statut) === "actif";
@@ -54,7 +55,7 @@ export async function buildSessionUser(email: string): Promise<SessionUser | nul
     email: e,
     employeeId: salarie ? emp!.id : null,
     nom: salarie ? emp!.nom : "",
-    prenom: salarie ? emp!.prenom : emp?.prenom || "Tablette",
+    prenom: salarie ? emp!.prenom : tablette ? emp?.prenom || "Tablette" : "Administrateur",
     service: salarie ? emp!.service?.trim() ?? null : null,
     roles,
   };
@@ -129,6 +130,7 @@ export async function login(req: Request, res: Response) {
   const user = ok ? await buildSessionUser(email) : null;
   if (!ok || !user) return res.status(401).json({ error: "E-mail ou mot de passe incorrect" });
   essais.delete(`login:${email}`);
+  noterConnexion(email);
   await ouvrirSession(res, email);
   res.json({ ok: true });
 }
@@ -143,6 +145,37 @@ const transport = config.smtp.host
     })
   : null;
 
+/** Crée un lien « Choisir mon mot de passe » (30 min, usage unique). */
+export async function creerLienMotDePasse(email: string) {
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(email)
+    .setAudience("mot-de-passe")
+    .setJti(crypto.randomUUID())
+    .setIssuedAt()
+    .setExpirationTime("30m")
+    .sign(key);
+  return `${config.appUrl}/mot-de-passe?token=${encodeURIComponent(token)}`;
+}
+
+export const smtpConfigure = () => !!transport;
+
+/** Envoie le lien par e-mail. Renvoie false si aucun SMTP n'est configuré (le lien est alors écrit dans les logs). */
+export async function envoyerLien(email: string, lien: string) {
+  if (!transport) {
+    console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
+    return false;
+  }
+  await transport.sendMail({
+    from: config.smtp.from,
+    to: email,
+    subject: "Votre mot de passe ZESTO",
+    text: `Bonjour,\n\nPour créer ou réinitialiser votre mot de passe ZESTO, ouvrez ce lien (valable 30 minutes, utilisable une seule fois) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.`,
+    html: `<div style="font-family:Inter,system-ui,sans-serif;background:#FBF7F0;padding:32px"><div style="max-width:440px;margin:auto;background:#fff;border:1px solid #ECE3D6;border-radius:16px;padding:28px;color:#1E2340"><h1 style="font-size:22px;margin:0 0 4px;letter-spacing:.04em">ZESTO</h1><p style="margin:0 0 16px;color:#6B6577;font-size:14px">L'atelier du ferment</p><p>Pour créer ou réinitialiser votre mot de passe, cliquez sur le bouton ci-dessous. Le lien est valable 30 minutes et ne fonctionne qu'une fois.</p><p style="margin:24px 0"><a href="${lien}" style="background:#B35A14;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;display:inline-block;font-weight:600">Choisir mon mot de passe</a></p><p style="font-size:13px;color:#6B6577">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.</p></div></div>`,
+  });
+  return true;
+}
+
 export async function demanderLien(req: Request, res: Response) {
   const email = normEmail(req.body?.email);
   if (!emailValide(email)) return res.status(400).json({ error: "Adresse e-mail invalide" });
@@ -150,32 +183,17 @@ export async function demanderLien(req: Request, res: Response) {
 
   let devLink: string | undefined;
   if (await buildSessionUser(email)) {
-    const token = await new SignJWT({})
-      .setProtectedHeader({ alg: "HS256" })
-      .setSubject(email)
-      .setAudience("mot-de-passe")
-      .setJti(crypto.randomUUID())
-      .setIssuedAt()
-      .setExpirationTime("30m")
-      .sign(key);
-    const lien = `${config.appUrl}/mot-de-passe?token=${encodeURIComponent(token)}`;
-    if (transport) {
-      await transport.sendMail({
-        from: config.smtp.from,
-        to: email,
-        subject: "Votre mot de passe ZESTO",
-        text: `Bonjour,\n\nPour créer ou réinitialiser votre mot de passe ZESTO, ouvrez ce lien (valable 30 minutes, utilisable une seule fois) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.`,
-        html: `<div style="font-family:system-ui,sans-serif;background:#FAF6EE;padding:32px"><div style="max-width:440px;margin:auto;background:#fff;border-radius:16px;padding:28px;color:#2B2A26"><h1 style="font-size:22px;margin:0 0 4px;letter-spacing:.04em">ZESTO</h1><p style="margin:0 0 16px;color:#6B675E;font-size:14px">L'atelier du ferment</p><p>Pour créer ou réinitialiser votre mot de passe, cliquez sur le bouton ci-dessous. Le lien est valable 30 minutes et ne fonctionne qu'une fois.</p><p style="margin:24px 0"><a href="${lien}" style="background:#4C6847;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;display:inline-block">Choisir mon mot de passe</a></p><p style="font-size:13px;color:#6B675E">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.</p></div></div>`,
-      });
-    } else {
-      console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
-      // Sur son ordinateur (hors production, sans SMTP) : le lien s'affiche aussi à l'écran
-      if (!config.isProd) devLink = lien;
-    }
+    const lien = await creerLienMotDePasse(email);
+    const envoye = await envoyerLien(email, lien);
+    // Sur son ordinateur (hors production, sans SMTP) : le lien s'affiche aussi à l'écran
+    if (!envoye && !config.isProd) devLink = lien;
   }
   // Même réponse que l'e-mail soit connu ou non (on ne révèle pas qui est salarié).
   res.json({ ok: true, devLink });
 }
+
+/** Vide le cache de session d'un compte (après une action d'administration). */
+export const oublierSession = (email: string) => userCache.delete(normEmail(email));
 
 /** Définit le mot de passe à partir du lien reçu par e-mail, puis connecte le salarié. */
 export async function definirDepuisLien(req: Request, res: Response) {

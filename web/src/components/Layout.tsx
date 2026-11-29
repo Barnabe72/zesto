@@ -20,6 +20,7 @@ import {
   X,
   UserRound,
   LogOut,
+  KeyRound,
 } from "lucide-react";
 import { aRole, useSession } from "../session";
 import { allerConnexion, api, DEMO, fichier } from "../api";
@@ -53,7 +54,11 @@ export const LIENS: Lien[] = [
     ],
   },
 ];
-export const LIENS_SECONDAIRES: Lien[] = [{ to: "/informations", label: "Informations", icone: <Info className={ic} />, visible: equipe }];
+export const LIENS_SECONDAIRES: Lien[] = [
+  { to: "/informations", label: "Informations", icone: <Info className={ic} />, visible: equipe },
+  // Hors Softr, demandé par Barnabé : gestion des comptes et des mots de passe
+  { to: "/admin", label: "Comptes", icone: <KeyRound className={ic} />, visible: (me) => aRole(me, "admin") },
+];
 
 const visibles = (liens: Lien[], me: SessionUser | null) => liens.filter((l) => !l.visible || (me && l.visible(me)));
 

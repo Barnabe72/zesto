@@ -23,6 +23,8 @@ export const config = {
   },
   tablette1: list(process.env.TABLETTE1_EMAILS ?? "admin@latelierduferment.com,admin@latelierduferment.fr"),
   tablette2: list(process.env.TABLETTE2_EMAILS ?? "b.romagne@gmail.com"),
+  // Comptes administrateurs : gestion des comptes et des mots de passe (page « Comptes »)
+  admins: list(process.env.ADMIN_EMAILS ?? ""),
   smtp: {
     host: process.env.SMTP_HOST ?? "",
     port: Number(process.env.SMTP_PORT ?? 587),

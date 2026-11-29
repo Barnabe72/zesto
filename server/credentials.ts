@@ -16,9 +16,10 @@ const FICHIER = path.join(DATA_DIR, "credentials.json");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 interface Entree {
-  sel: string; // base64
-  empreinte: string; // base64
+  sel: string; // base64 ("" = accès retiré)
+  empreinte: string; // base64 ("" = accès retiré)
   modifieLe: string; // ISO : les sessions ouvertes avant cette date sont refusées
+  derniereConnexion?: string; // ISO
 }
 
 let store: Record<string, Entree> = {};
@@ -46,7 +47,13 @@ export function verifierRegle(motDePasse: string): string | null {
 export async function definirMotDePasse(email: string, motDePasse: string) {
   const sel = randomBytes(16);
   const empreinte = await scrypt(motDePasse, sel, KEYLEN, PARAMS);
-  store[cle(email)] = { sel: sel.toString("base64"), empreinte: empreinte.toString("base64"), modifieLe: new Date().toISOString() };
+  const avant = store[cle(email)];
+  store[cle(email)] = {
+    sel: sel.toString("base64"),
+    empreinte: empreinte.toString("base64"),
+    modifieLe: new Date().toISOString(),
+    derniereConnexion: avant?.derniereConnexion,
+  };
   sauver();
 }
 
@@ -54,13 +61,33 @@ export async function definirMotDePasse(email: string, motDePasse: string) {
 const FACTICE = { sel: randomBytes(16).toString("base64"), empreinte: randomBytes(KEYLEN).toString("base64") };
 
 export async function verifierMotDePasse(email: string, motDePasse: string): Promise<boolean> {
-  const e = store[cle(email)] ?? FACTICE;
+  const trouve = store[cle(email)];
+  const e = trouve?.empreinte ? trouve : FACTICE;
   const calcule = await scrypt(String(motDePasse ?? ""), Buffer.from(e.sel, "base64"), KEYLEN, PARAMS);
   const attendu = Buffer.from(e.empreinte, "base64");
   return attendu.length === calcule.length && timingSafeEqual(attendu, calcule) && e !== FACTICE;
 }
 
-export const aUnMotDePasse = (email: string) => !!store[cle(email)];
+export const aUnMotDePasse = (email: string) => !!store[cle(email)]?.empreinte;
+
+/** Retire le mot de passe : le compte devra refaire « Première connexion », toutes ses sessions sont fermées. */
+export function retirerMotDePasse(email: string) {
+  store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date().toISOString(), derniereConnexion: store[cle(email)]?.derniereConnexion };
+  sauver();
+}
+
+export function noterConnexion(email: string) {
+  const e = store[cle(email)];
+  if (!e) return;
+  e.derniereConnexion = new Date().toISOString();
+  sauver();
+}
+
+/** Infos affichées aux administrateurs (jamais l'empreinte). */
+export function infosCompte(email: string) {
+  const e = store[cle(email)];
+  return { motDePasseLe: e?.empreinte ? e.modifieLe : null, derniereConnexion: e?.derniereConnexion ?? null };
+}
 
 /** Date (ms) du dernier changement de mot de passe, ou 0. */
 export const changeLe = (email: string) => (store[cle(email)] ? Date.parse(store[cle(email)].modifieLe) : 0);

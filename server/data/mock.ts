@@ -138,6 +138,9 @@ export const mockRepository: Repository = {
     const e = email.toLowerCase();
     return employees.find((x) => x.email?.toLowerCase() === e || x.email2?.toLowerCase() === e) ?? null;
   },
+  async listActiveEmployees() {
+    return employees.filter((e) => e.statut === "Actif");
+  },
   async getEmployee(id) {
     return employees.find((e) => e.id === id) ?? null;
   },

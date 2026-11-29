@@ -1,10 +1,24 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { repo } from "./data/index.js";
 import type { PointageInterne } from "./data/repository.js";
-import { config, SERVICES_TABLETTE1, SERVICES_TABLETTE2 } from "./config.js";
-import { changerMotDePasse, definirDepuisLien, demanderLien, login, logout, requireRole, requireUser } from "./auth.js";
+import { config, SERVICES_BACK_OFFICE, SERVICES_TABLETTE1, SERVICES_TABLETTE2 } from "./config.js";
+import {
+  buildSessionUser,
+  changerMotDePasse,
+  creerLienMotDePasse,
+  definirDepuisLien,
+  demanderLien,
+  envoyerLien,
+  login,
+  logout,
+  oublierSession,
+  requireRole,
+  requireUser,
+  smtpConfigure,
+} from "./auth.js";
+import { definirMotDePasse, infosCompte, retirerMotDePasse, verifierRegle } from "./credentials.js";
 import { isIsoDate, parisToday } from "./time.js";
-import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type Pointage } from "../shared/types.js";
+import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type CompteAdmin, type Pointage, type Role } from "../shared/types.js";
 import { calculerHeures, weekKey } from "../shared/calculs.js";
 import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
@@ -234,6 +248,91 @@ api.post(
     const body = String(req.body?.body ?? "").trim().slice(0, 300);
     if (!title || !body) throw httpError(400, "Titre et message obligatoires");
     res.json({ sent: await push.sendToAll({ title, body, url: "/" }) });
+  }),
+);
+
+// --- Administration des comptes (rôle « admin ») ---
+// Liste des comptes qui ont accès à ZESTO et gestion de leurs mots de passe.
+// Les mots de passe vivent dans data/credentials.json (jamais dans Airtable) : rien n'est écrit dans Airtable ici.
+
+async function compteAutorise(email: unknown) {
+  const e = String(email ?? "").trim().toLowerCase();
+  if (!e || !(await buildSessionUser(e))) throw httpError(404, "Ce compte n'a pas accès à ZESTO (fiche non « Actif » ?)");
+  return e;
+}
+
+api.get(
+  "/admin/comptes",
+  requireRole("admin"),
+  wrap(async (_req, res) => {
+    const comptes = new Map<string, CompteAdmin>();
+    const ajouter = (email: string | null, c: Omit<CompteAdmin, "email" | "motDePasseLe" | "derniereConnexion">) => {
+      const e = email?.trim().toLowerCase();
+      if (!e || comptes.has(e)) return;
+      comptes.set(e, { email: e, ...c, ...infosCompte(e) });
+    };
+    for (const emp of await repo.listActiveEmployees()) {
+      const service = emp.service?.trim() || null;
+      const roles: Role[] = [];
+      if (SERVICES_BACK_OFFICE.some((x) => norm(x) === norm(service))) roles.push("backOffice");
+      if (norm(service) === "commercial" || emp.pointageDistance) roles.push("distance");
+      if (norm(service) === "direction") roles.push("direction");
+      const nom = [emp.prenom, emp.nom].filter(Boolean).join(" ");
+      for (const email of [emp.email, emp.email2]) {
+        const e = email?.trim().toLowerCase() ?? "";
+        const tablette = config.tablette1.includes(e) || config.tablette2.includes(e);
+        const r: Role[] = [...(tablette ? [] : roles)];
+        if (config.tablette1.includes(e)) r.push("tablette1");
+        if (config.tablette2.includes(e)) r.push("tablette2");
+        if (config.admins.includes(e)) r.push("admin");
+        ajouter(email, { nom, service, type: tablette ? "tablette" : "salarie", roles: r });
+      }
+    }
+    config.tablette1.forEach((e) => ajouter(e, { nom: "Tablette 1", service: null, type: "tablette", roles: ["tablette1"] }));
+    config.tablette2.forEach((e) => ajouter(e, { nom: "Tablette 2", service: null, type: "tablette", roles: ["tablette2"] }));
+    config.admins.forEach((e) => ajouter(e, { nom: "Administrateur", service: null, type: "admin", roles: ["admin"] }));
+    const liste = [...comptes.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+    res.json({ smtp: smtpConfigure(), comptes: liste });
+  }),
+);
+
+// Lien « Choisir mon mot de passe » : envoyé par e-mail, ou renvoyé à l'administrateur pour qu'il le transmette
+api.post(
+  "/admin/comptes/lien",
+  requireRole("admin"),
+  wrap(async (req, res) => {
+    const email = await compteAutorise(req.body?.email);
+    const lien = await creerLienMotDePasse(email);
+    if (req.body?.envoyer && (await envoyerLien(email, lien))) return res.json({ envoye: true });
+    res.json({ envoye: false, lien });
+  }),
+);
+
+// Mot de passe provisoire choisi par l'administrateur (ferme les sessions ouvertes du compte)
+api.post(
+  "/admin/comptes/mot-de-passe",
+  requireRole("admin"),
+  wrap(async (req, res) => {
+    const email = await compteAutorise(req.body?.email);
+    const erreur = verifierRegle(req.body?.motDePasse);
+    if (erreur) throw httpError(400, erreur);
+    await definirMotDePasse(email, String(req.body.motDePasse));
+    oublierSession(email);
+    res.json({ ok: true, ...infosCompte(email) });
+  }),
+);
+
+// Retirer l'accès : supprime le mot de passe et déconnecte tous les appareils du compte
+api.post(
+  "/admin/comptes/retirer",
+  requireRole("admin"),
+  wrap(async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    if (!email) throw httpError(400, "E-mail manquant");
+    if (email === req.user!.email) throw httpError(400, "Vous ne pouvez pas retirer votre propre accès.");
+    retirerMotDePasse(email);
+    oublierSession(email);
+    res.json({ ok: true, ...infosCompte(email) });
   }),
 );
 

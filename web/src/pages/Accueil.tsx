@@ -3,7 +3,7 @@
 // - tablettes : « Anniversaires (tablettes) » puis la pointeuse partagée.
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Clock, CalendarDays, Sun, MessageSquare, FileText, User, TrendingUp, ChevronRight, LogIn, RefreshCw } from "lucide-react";
 import { api } from "../api";
 import { aRole, useSession } from "../session";
@@ -187,6 +187,8 @@ function PointeuseTablette() {
 export default function Accueil() {
   const { me } = useSession();
   const tablette = aRole(me, "tablette1", "tablette2");
+  // Compte administrateur sans fiche salarié(e) : directement sur la page « Comptes »
+  if (!tablette && !me?.employeeId && aRole(me, "admin")) return <Navigate to="/admin" replace />;
   if (tablette)
     return (
       <>
