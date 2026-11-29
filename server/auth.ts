@@ -169,7 +169,8 @@ export async function demanderLien(req: Request, res: Response) {
       });
     } else {
       console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
-      if (config.provider === "mock") devLink = lien;
+      // Sur son ordinateur (hors production, sans SMTP) : le lien s'affiche aussi à l'écran
+      if (!config.isProd) devLink = lien;
     }
   }
   // Même réponse que l'e-mail soit connu ou non (on ne révèle pas qui est salarié).
