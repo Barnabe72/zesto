@@ -1,6 +1,6 @@
 @echo off
-rem Lance ZESTO sur cet ordinateur (double-clic).
-rem Demande le jeton Airtable pour les vraies donnees (en LECTURE SEULE) ; Entree sans jeton = donnees fictives.
+rem ZESTO avec les vraies donnees Airtable, en LECTURE SEULE (rien n'est ecrit dans Airtable).
+rem Le jeton Airtable est demande une seule fois, puis garde sur ce PC (fichier .env).
 chcp 65001 >nul
 cd /d "%~dp0"
 title ZESTO
@@ -14,39 +14,30 @@ if errorlevel 1 (
 )
 
 if not exist node_modules (
-  echo Installation des dependances, une minute...
+  echo Installation, une minute...
   call npm install
   if errorlevel 1 ( pause & exit /b 1 )
 )
 
-set "MODE_REEL="
-set "JETON="
-if exist .env findstr /b /c:"DATA_PROVIDER=airtable" .env >nul 2>nul && set "MODE_REEL=1"
+set "PRET="
+if exist .env findstr /b /r /c:"AIRTABLE_TOKEN=pat" .env >nul 2>nul && set "PRET=1"
 
-if not defined MODE_REEL (
+:jeton
+if not defined PRET (
   echo.
-  echo ============================================================
-  echo  VRAIES DONNEES : colle ton jeton Airtable ^(il commence par pat^)
-  echo  puis Entree. Clic droit dans cette fenetre = coller.
-  echo  DONNEES FICTIVES : appuie seulement sur Entree.
-  echo ============================================================
+  echo  Premiere fois : colle ton jeton Airtable ^(clic droit = coller^) puis Entree.
+  set "JETON="
   set /p "JETON=Jeton : "
 )
-if not defined MODE_REEL if defined JETON (
+if not defined PRET if not defined JETON goto jeton
+if not defined PRET (
   > .env echo DATA_PROVIDER=airtable
   >> .env echo AIRTABLE_TOKEN=%JETON%
-  >> .env echo LECTURE_SEULE=1
-  echo Jeton enregistre sur ce PC : vraies donnees en lecture seule.
-)
-if not defined MODE_REEL if not defined JETON (
-  > .env echo DATA_PROVIDER=mock
   >> .env echo LECTURE_SEULE=1
 )
 
 echo.
-echo ZESTO demarre : la page va s'ouvrir sur http://localhost:5173
-echo Pour arreter : fermez cette fenetre.
-echo Pour revenir aux donnees fictives ou changer de jeton : supprimez le fichier .env
+echo ZESTO demarre sur http://localhost:5173 - pour arreter : fermez cette fenetre.
 echo.
 start "" cmd /c "timeout /t 6 >nul & start http://localhost:5173"
 call npm run dev
