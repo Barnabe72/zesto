@@ -3,13 +3,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, X, CheckCircle2, AlertCircle, Inbox } from "lucide-react";
 
-type Variant = "primaire" | "secondaire" | "fantome" | "succes" | "danger";
+type Variant = "primaire" | "secondaire" | "fantome" | "succes" | "danger" | "nuit" | "pointille";
+// Boutons des blocs Softr « Nuit et ambre » : ambre plein, blanc bordé, bleu nuit plein, pointillés crème
 const VARIANTS: Record<Variant, string> = {
-  primaire: "bg-sauge-600 text-white hover:bg-sauge-700 shadow-sm",
-  secondaire: "bg-white text-encre border border-creme-300 hover:bg-creme-50",
-  fantome: "text-encre-douce hover:bg-creme-200/60",
-  succes: "bg-sauge-600 text-white hover:bg-sauge-700 shadow-sm",
-  danger: "bg-brique-500 text-white hover:bg-brique-600 shadow-sm",
+  primaire: "bg-accent-600 text-white hover:bg-accent-700",
+  secondaire: "bg-white text-nuit border border-creme-400 hover:bg-creme-50",
+  fantome: "text-encre-douce hover:bg-creme-200",
+  succes: "bg-accent-600 text-white hover:bg-accent-700",
+  danger: "bg-brique-500 text-white hover:opacity-90",
+  nuit: "bg-nuit text-white hover:opacity-90",
+  pointille: "border border-dashed border-creme-500 bg-creme-50 text-accent-700 hover:bg-white",
 };
 
 export function Bouton({
@@ -26,12 +29,12 @@ export function Bouton({
   chargement?: boolean;
   icone?: ReactNode;
 }) {
-  const size = taille === "sm" ? "h-9 px-3 text-sm" : taille === "lg" ? "h-12 px-5 text-base" : "h-11 px-4 text-[15px]";
+  const size = taille === "sm" ? "h-10 px-3.5 text-[13px] rounded-[10px]" : taille === "lg" ? "min-h-12 px-5 text-[15px] rounded-xl" : "h-11 px-[18px] text-sm rounded-xl";
   return (
     <button
       {...props}
       disabled={props.disabled || chargement}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${size} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${size} ${VARIANTS[variant]} ${className}`}
     >
       {chargement ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icone}
       {children}
@@ -46,7 +49,7 @@ export function Carte({ className = "", children }: { className?: string; childr
 export function Badge({ children, fond, texte, className = "" }: { children: ReactNode; fond?: string; texte?: string; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${fond ? "" : "bg-creme-200 text-encre-douce"} ${className}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${fond ? "" : "bg-creme-200 text-encre-moyen"} ${className}`}
       style={fond ? { background: fond, color: texte } : undefined}
     >
       {children}
@@ -54,22 +57,39 @@ export function Badge({ children, fond, texte, className = "" }: { children: Rea
   );
 }
 
-export function EnTete({ titre, sousTitre, action }: { titre: string; sousTitre?: string; action?: ReactNode }) {
+/** En-tête de page des blocs Softr : sur-titre 13 px, titre 28 px gras, sous-titre 15 px, icône ambre facultative. */
+export function EnTete({
+  titre,
+  sousTitre,
+  surTitre,
+  icone,
+  action,
+}: {
+  titre: string;
+  sousTitre?: string;
+  surTitre?: string;
+  icone?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[28px] leading-tight sm:text-[32px]">{titre}</h1>
-        {sousTitre && <p className="mt-1 text-encre-douce">{sousTitre}</p>}
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex items-center gap-4">
+        {icone && <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-accent-50 text-accent-600">{icone}</span>}
+        <div className="flex flex-col gap-1">
+          {surTitre && <span className="text-[13px] font-medium text-encre-douce">{surTitre}</span>}
+          <h1 className="m-0 text-[28px] font-bold leading-[1.2] tracking-[-0.02em]">{titre}</h1>
+          {sousTitre && <p className="m-0 text-[15px] text-encre-douce">{sousTitre}</p>}
+        </div>
       </div>
       {action}
     </header>
   );
 }
 
-export function TitreSection({ icone, children }: { icone?: ReactNode; children: ReactNode }) {
+export function TitreSection({ icone, children, className = "" }: { icone?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-      {icone && <span className="text-sauge-600">{icone}</span>}
+    <h2 className={`mb-3 flex items-center gap-2 text-lg font-bold ${className}`}>
+      {icone && <span className="text-accent-600">{icone}</span>}
       {children}
     </h2>
   );
@@ -83,18 +103,19 @@ export function Chargement({ texte = "Chargement…" }: { texte?: string }) {
   );
 }
 
-export function Vide({ texte, icone }: { texte: string; icone?: ReactNode }) {
+export function Vide({ texte, detail, icone }: { texte: string; detail?: string; icone?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-carte border border-dashed border-creme-300 px-6 py-10 text-center text-encre-douce">
-      <span className="text-encre-pale">{icone ?? <Inbox className="h-8 w-8" aria-hidden />}</span>
-      <p>{texte}</p>
+    <div className="carte flex flex-col items-center justify-center gap-2 px-6 py-9 text-center">
+      <span className="text-encre-trait">{icone ?? <Inbox className="h-[30px] w-[30px]" aria-hidden />}</span>
+      <p className="m-0 text-[15px] font-semibold">{texte}</p>
+      {detail && <p className="m-0 text-sm text-encre-douce">{detail}</p>}
     </div>
   );
 }
 
 export function Erreur({ texte }: { texte: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-brique-500/30 bg-brique-50 px-4 py-3 text-sm text-brique-600" role="alert">
+    <div className="carte flex items-start gap-2 p-6 text-sm text-brique-700" role="alert">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {texte}
     </div>
   );
@@ -158,7 +179,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${t.type === "succes" ? "bg-encre text-white" : "bg-brique-500 text-white"}`}
+            className={`pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${t.type === "succes" ? "bg-nuit text-white" : "bg-brique-500 text-white"}`}
           >
             {t.type === "succes" ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
             {t.texte}
@@ -203,7 +224,7 @@ export function Avatar({ nom, photo, taille = 56 }: { nom: string; photo?: strin
     .toUpperCase();
   return (
     <div
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-sauge-100 font-semibold text-sauge-700"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-creme-200 font-semibold text-encre-douce"
       style={{ width: taille, height: taille, fontSize: taille / 2.8 }}
     >
       {photo ? <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" /> : initiales || "?"}

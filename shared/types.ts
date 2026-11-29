@@ -42,6 +42,22 @@ export interface Birthday {
   name: string;
 }
 
+export interface Anniversaires {
+  today: Birthday[];
+  tomorrow: Birthday[];
+  /** Prochain anniversaire (seulement s'il n'y en a ni aujourd'hui ni demain). */
+  prochain: { date: string; noms: string[] } | null;
+}
+
+/** Heures de la semaine en cours et cumul des heures majorées (tableau de bord et page Pointage). */
+export interface Heures {
+  semaine: string; // numéro de semaine façon WEEKNUM() d'Airtable
+  objectif: number | null; // secondes prévues
+  effectue: number | null; // secondes travaillées
+  cumul: number | null; // secondes, cumul Cadre si le poste contient « responsable »
+  comptee: { numero: string; annee: number; du: string; au: string };
+}
+
 export interface Pointage {
   id: string;
   salarie: string; // nom affiché
@@ -55,6 +71,7 @@ export interface Pointage {
   commentaireSalarie: string;
   commentaireManager: string;
   validationManager: boolean;
+  tempsTravaille?: number | null; // secondes (« Temps travaillé (h:mm) » d'Airtable)
 }
 
 export interface RecapSemaine {
@@ -117,7 +134,7 @@ export interface Communication {
   datePublication: string | null;
   resume: string;
   message: string;
-  pieces: { url: string; filename: string }[];
+  pieces: { url: string; filename: string; size?: number | null }[];
 }
 
 export interface ArticleStock {

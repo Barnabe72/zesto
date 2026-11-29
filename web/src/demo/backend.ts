@@ -4,6 +4,7 @@
 import { mockRepository as repo } from "../../../server/data/mock";
 import { parisToday } from "../../../server/time";
 import { PAUSE_OPTIONS, NATURES_CONGES, STATUTS_MOUVEMENT, type Role, type SessionUser } from "@shared/types";
+import { calculerHeures, weekKey } from "@shared/calculs";
 
 export const COMPTES_DEMO = [
   { email: "lea@exemple.fr", libelle: "Léa – Production", detail: "Salariée back-office" },
@@ -96,6 +97,10 @@ export async function demoApi(path: string, method: string, body: any): Promise<
   }
   if (p === "/pointeuse/periode") return repo.listMyPointagesBetween(u.email, url.searchParams.get("from")!, url.searchParams.get("to")!);
   if (p === "/recaps") return repo.listMyRecaps(u.email);
+  if (p === "/heures") {
+    const employee = u.employeeId ? await repo.getEmployee(u.employeeId) : null;
+    return calculerHeures(today, employee, await repo.listMyRecapsForWeek(u.email, weekKey(today)));
+  }
   if (p === "/profil") {
     if (!u.employeeId) return { employee: null, contrats: [] };
     return { employee: await repo.getEmployee(u.employeeId), contrats: await repo.listMyContrats(u.employeeId) };

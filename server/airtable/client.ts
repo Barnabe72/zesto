@@ -132,7 +132,7 @@ export function bool(v: unknown): boolean {
   return v === true;
 }
 
-export function attachments(v: unknown): { url: string; filename: string; thumb: string | null }[] {
+export function attachments(v: unknown): { url: string; filename: string; thumb: string | null; size: number | null }[] {
   const list = Array.isArray(v) ? v.flat() : v ? [v] : [];
   return list
     .filter((a): a is Record<string, any> => typeof a === "object" && a !== null && typeof a.url === "string")
@@ -140,6 +140,7 @@ export function attachments(v: unknown): { url: string; filename: string; thumb:
       url: a.url as string,
       filename: (a.filename as string) ?? "Document",
       thumb: (a.thumbnails?.large?.url ?? a.thumbnails?.small?.url ?? null) as string | null,
+      size: typeof a.size === "number" ? a.size : null,
     }));
 }
 

@@ -20,7 +20,7 @@ export function Regles({ mdp }: { mdp: string }) {
   return (
     <ul className="space-y-1 text-sm">
       {reglesMotDePasse(mdp).map((r) => (
-        <li key={r.texte} className={`flex items-center gap-2 ${r.ok ? "text-sauge-700" : "text-encre-pale"}`}>
+        <li key={r.texte} className={`flex items-center gap-2 ${r.ok ? "text-accent-700" : "text-encre-pale"}`}>
           <Check className={`h-4 w-4 ${r.ok ? "" : "opacity-30"}`} aria-hidden /> {r.texte}
         </li>
       ))}

@@ -1,23 +1,14 @@
-// Reprise de la page Softr : cartes du stock + formulaire de mouvement + liste des mouvements.
+// Reprise de la page Softr : cartes du stock + formulaire de demande (la liste des mouvements a été retirée dans Softr).
 
 import { useState } from "react";
-import { ImageOff, Send } from "lucide-react";
+import { FileText, ImageOff, Send } from "lucide-react";
 import { api } from "../api";
 import { Badge, Bouton, Carte, Chargement, EnTete, Erreur, TitreSection, useDonnees, useToast, Vide } from "../components/ui";
-import { dateCourte } from "../lib/format";
 import { STATUTS_MOUVEMENT, type ArticleStock, type Mouvement } from "@shared/types";
-
-const COULEUR_STATUT: Record<string, { fond: string; texte: string }> = {
-  "A commander": { fond: "#E1ECF7", texte: "#2F5C86" },
-  "En livraison": { fond: "#E1F1F2", texte: "#2E6A6E" },
-  "Entré": { fond: "#E7EFE3", texte: "#3D5439" },
-  "Sortie": { fond: "#FBEDEA", texte: "#9C4232" },
-};
 
 export default function CommandeCommunication() {
   const toast = useToast();
   const articles = useDonnees(() => api<ArticleStock[]>("/stock/articles"));
-  const mouvements = useDonnees(() => api<Mouvement[]>("/stock/mouvements"));
   const [f, setF] = useState({ articleId: "", nombre: "1", statut: "A commander" });
   const [envoi, setEnvoi] = useState(false);
 
@@ -25,8 +16,7 @@ export default function CommandeCommunication() {
     e.preventDefault();
     setEnvoi(true);
     try {
-      const m = await api<Mouvement>("/stock/mouvements", { json: { ...f, nombre: Number(f.nombre) } });
-      mouvements.setData((l) => [m, ...(l ?? [])]);
+      await api<Mouvement>("/stock/mouvements", { json: { ...f, nombre: Number(f.nombre) } });
       toast("succes", "Demande enregistrée");
       setF({ ...f, nombre: "1" });
       void articles.recharger();
@@ -39,7 +29,7 @@ export default function CommandeCommunication() {
 
   return (
     <>
-      <EnTete titre="Commande communication" sousTitre="Supports disponibles et demandes de commande." />
+      <EnTete titre="Commande communication" sousTitre="Supports disponibles et demandes de commande." icone={<FileText size={24} aria-hidden />} />
 
       <TitreSection>Stock</TitreSection>
       {articles.chargement && <Chargement />}
@@ -94,25 +84,6 @@ export default function CommandeCommunication() {
         </form>
       </Carte>
 
-      <TitreSection>Mouvements</TitreSection>
-      {mouvements.chargement && <Chargement />}
-      {mouvements.erreur && <Erreur texte={mouvements.erreur} />}
-      {mouvements.data?.length === 0 && <Vide texte="Aucun mouvement." />}
-      <div className="carte divide-y divide-creme-200 overflow-hidden">
-        {mouvements.data?.map((m) => {
-          const c = COULEUR_STATUT[m.statut ?? ""];
-          return (
-            <div key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">{m.article ?? m.nom}</div>
-                <div className="text-xs text-encre-douce">{dateCourte(m.dateCreation)}</div>
-              </div>
-              <span className="font-semibold tabular-nums">× {m.nombre ?? "—"}</span>
-              {m.statut && <Badge fond={c?.fond} texte={c?.texte}>{m.statut}</Badge>}
-            </div>
-          );
-        })}
-      </div>
     </>
   );
 }

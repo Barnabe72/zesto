@@ -65,7 +65,7 @@ export default function Planning() {
                   className={`flex min-h-[64px] flex-col items-start gap-1 border-b border-r border-creme-200 p-1.5 text-left sm:min-h-[92px] sm:p-2 ${horsMois ? "bg-creme-50/60 text-encre-pale" : ""} ${p ? "hover:bg-creme-50" : ""}`}
                 >
                   <span
-                    className={`text-xs tabular-nums ${d === today ? "flex h-6 w-6 items-center justify-center rounded-full bg-sauge-600 font-semibold text-white" : ""}`}
+                    className={`text-xs tabular-nums ${d === today ? "flex h-6 w-6 items-center justify-center rounded-full bg-accent-600 font-semibold text-white" : ""}`}
                   >
                     {Number(d.slice(8))}
                   </span>

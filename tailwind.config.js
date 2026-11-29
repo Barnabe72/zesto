@@ -1,21 +1,33 @@
-/** Charte unique du portail : fond crème, accents vert sauge, coins arrondis homogènes. */
+/** Charte « Nuit et ambre », reprise à l'identique de l'app Softr (blocs Habillage et Tableau de bord). */
 export default {
   content: ["./web/index.html", "./web/src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        creme: { DEFAULT: "#FAF6EE", 50: "#FDFBF7", 100: "#FAF6EE", 200: "#F2EBDD", 300: "#E6DCC8" },
-        encre: { DEFAULT: "#2B2A26", douce: "#6B675E", pale: "#9A958A" },
-        sauge: { 50: "#EEF3EC", 100: "#DCE7D8", 500: "#5E7D58", 600: "#4C6847", 700: "#3D5439" },
-        ambre: { 50: "#FBF3E4", 500: "#C8892E", 600: "#A9711F" },
-        brique: { 50: "#FBEDEA", 500: "#B9533F", 600: "#9C4232" },
+        // Bleu nuit : barre latérale, titres, boutons secondaires actifs
+        nuit: { DEFAULT: "#1E2340", texte: "#D9D4E3", doux: "#B9B4C7" },
+        // Fond de page crème et nuances des cartes / bordures
+        creme: { DEFAULT: "#FBF7F0", 50: "#FDFAF5", 100: "#FBF7F0", 200: "#F4EEE4", 300: "#ECE3D6", 400: "#E5DACB", 500: "#D8CCBB" },
+        // Texte : bleu nuit, gris violacé, gris pâle
+        encre: { DEFAULT: "#1E2340", moyen: "#4A4458", douce: "#6B6577", pale: "#A39C8F", trait: "#B3AA9C" },
+        // Ambre : couleur principale (boutons, accents)
+        accent: { 50: "#FDEBD3", 100: "#FDEBD3", 200: "#F1D9B8", 300: "#F3C58B", 500: "#B35A14", 600: "#B35A14", 700: "#9A5512", 800: "#7A4508" },
+        // Jaune chaud (anniversaires, « pas encore pointé »)
+        soleil: { 50: "#FFF4E0", 100: "#FFF4E6", 500: "#B46A00", 600: "#8A5300" },
+        // Rouge brique : erreurs, heures négatives, refus
+        brique: { 50: "#FCE8E3", 500: "#A23B22", 600: "#A23B22", 700: "#B42318" },
+        // Vert : validé, en poste
+        vert: { 50: "#E6F4EA", 200: "#BFE3C9", 700: "#1E6B34" },
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        titre: ["Fraunces", "Georgia", "serif"],
+        titre: ["Inter", "system-ui", "sans-serif"],
       },
-      borderRadius: { carte: "1rem" },
-      boxShadow: { carte: "0 1px 2px rgba(43,42,38,.04), 0 2px 8px rgba(43,42,38,.05)" },
+      borderRadius: { carte: "16px" },
+      boxShadow: {
+        carte: "0 1px 2px rgba(30,35,64,0.04), 0 8px 24px rgba(30,35,64,0.06)",
+        une: "0 12px 32px rgba(30,35,64,0.18)",
+      },
     },
   },
   plugins: [],

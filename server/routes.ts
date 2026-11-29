@@ -5,6 +5,7 @@ import { config, SERVICES_TABLETTE1, SERVICES_TABLETTE2 } from "./config.js";
 import { changerMotDePasse, definirDepuisLien, demanderLien, login, logout, requireRole, requireUser } from "./auth.js";
 import { isIsoDate, parisToday } from "./time.js";
 import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type Pointage } from "../shared/types.js";
+import { calculerHeures, weekKey } from "../shared/calculs.js";
 import * as push from "./push.js";
 
 export const api = Router();
@@ -125,6 +126,20 @@ api.get(
 api.get(
   "/recaps",
   wrap(async (req, res) => res.json(await repo.listMyRecaps(req.user!.email))),
+);
+
+// Heures de la semaine en cours + cumul des heures majorées (tableau de bord, page Pointage)
+api.get(
+  "/heures",
+  wrap(async (req, res) => {
+    const today = parisToday();
+    const id = req.user!.employeeId;
+    const [employee, recaps] = await Promise.all([
+      id ? repo.getEmployee(id) : Promise.resolve(null),
+      repo.listMyRecapsForWeek(req.user!.email, weekKey(today)),
+    ]);
+    res.json(calculerHeures(today, employee, recaps));
+  }),
 );
 
 // --- Profil, contrats, heures majorées ---

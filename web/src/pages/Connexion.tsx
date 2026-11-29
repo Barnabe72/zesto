@@ -22,13 +22,13 @@ function ChoixDemo() {
             await m.connexionDemo(c.email);
             await rafraichir();
           }}
-          className="flex w-full items-center justify-between rounded-xl border border-creme-300 bg-creme-50 px-4 py-3 text-left hover:border-sauge-500/50 hover:bg-white"
+          className="flex w-full items-center justify-between rounded-xl border border-creme-300 bg-creme-50 px-4 py-3 text-left hover:border-accent-500/50 hover:bg-white"
         >
           <span>
             <span className="block font-medium">{c.libelle}</span>
             <span className="block text-xs text-encre-douce">{c.detail}</span>
           </span>
-          <span className="text-sauge-600">→</span>
+          <span className="text-accent-600">→</span>
         </button>
       ))}
     </div>
@@ -122,7 +122,7 @@ function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }
       <Bouton type="submit" className="w-full" chargement={envoi} icone={<LogIn className="h-4 w-4" />}>
         Se connecter
       </Bouton>
-      <button type="button" onClick={() => onOublie(email)} className="block w-full text-center text-sm text-sauge-700 underline-offset-2 hover:underline">
+      <button type="button" onClick={() => onOublie(email)} className="block w-full text-center text-sm text-accent-700 underline-offset-2 hover:underline">
         Première connexion ou mot de passe oublié ?
       </button>
     </form>
@@ -154,13 +154,13 @@ function DemandeLien({ emailInitial, onRetour }: { emailInitial: string; onRetou
   if (envoye)
     return (
       <div className="text-center">
-        <MailCheck className="mx-auto h-10 w-10 text-sauge-600" aria-hidden />
+        <MailCheck className="mx-auto h-10 w-10 text-accent-600" aria-hidden />
         <h2 className="mt-3 text-xl font-semibold">Vérifiez vos e-mails</h2>
         <p className="mt-2 text-sm text-encre-douce">
           Si <strong>{email}</strong> a accès à ZESTO, un lien pour choisir votre mot de passe vient d'y être envoyé. Il est valable 30 minutes.
         </p>
         {devLink && (
-          <a href={devLink} className="mt-4 block rounded-xl bg-creme-100 px-3 py-2 text-sm font-medium text-sauge-700 underline">
+          <a href={devLink} className="mt-4 block rounded-xl bg-creme-100 px-3 py-2 text-sm font-medium text-accent-700 underline">
             Mode test : ouvrir le lien
           </a>
         )}

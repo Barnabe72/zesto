@@ -51,21 +51,42 @@ export function numeroSemaine(date: string): number {
 
 export const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
-// Couleurs des étiquettes de journée, harmonisées avec la charte (tons doux sur fond crème)
+// Couleurs des étiquettes de journée (fond / texte), reprises du bloc Softr « Ma semaine »
 export const COULEURS_ETIQUETTE: Record<string, { fond: string; texte: string }> = {
-  "Journée de travail": { fond: "#E7EFE3", texte: "#3D5439" },
-  "Télétravail": { fond: "#F6E6EC", texte: "#8A3E5A" },
-  "Férié": { fond: "#EFE8F6", texte: "#5D4A80" },
-  "Férié (travaillé)": { fond: "#F4E9F0", texte: "#7A3F63" },
-  CP: { fond: "#E1ECF7", texte: "#2F5C86" },
-  Maladie: { fond: "#E6EEF7", texte: "#3B5B7E" },
-  Formation: { fond: "#E1F1F2", texte: "#2E6A6E" },
-  "Ecole (alternant)": { fond: "#F8F0D9", texte: "#7A5D18" },
-  "Absence exceptionnelle": { fond: "#E1F2EC", texte: "#2D6A55" },
-  "Congé sans solde": { fond: "#F9E9DA", texte: "#87501F" },
-  "Récupération d'heure": { fond: "#F7E3DE", texte: "#8F3F2F" },
-  RTT: { fond: "#EEECE7", texte: "#55524A" },
-  "Journée solidarité": { fond: "#E3EAF5", texte: "#3A4F78" },
+  "Journée de travail": { fond: "#E6F4EA", texte: "#1E6B34" },
+  "Télétravail": { fond: "#FCE7F3", texte: "#9D174D" },
+  "Férié": { fond: "#F3E8FF", texte: "#6B21A8" },
+  CP: { fond: "#DBEAFE", texte: "#1E40AF" },
+  Maladie: { fond: "#E0F2FE", texte: "#075985" },
+  Formation: { fond: "#CFFAFE", texte: "#155E75" },
+  "Ecole (alternant)": { fond: "#FEF9C3", texte: "#854D0E" },
+  "Absence exceptionnelle": { fond: "#CCFBF1", texte: "#115E59" },
+  "Congé sans solde": { fond: "#FFEDD5", texte: "#9A3412" },
+  "Récupération d'heure": { fond: "#FEE2E2", texte: "#991B1B" },
+  RTT: { fond: "#F3F4F6", texte: "#374151" },
+  "Férié (travaillé)": { fond: "#FDF2F8", texte: "#9D174D" },
+  "Journée solidarité": { fond: "#E0E7FF", texte: "#3730A3" },
 };
 export const couleurEtiquette = (e: string | null | undefined) =>
-  (e && COULEURS_ETIQUETTE[e]) || { fond: "#F2EBDD", texte: "#6B675E" };
+  (e && COULEURS_ETIQUETTE[e]) || { fond: "#F4EEE4", texte: "#4A4458" };
+
+// Couleur de toute la ligne du tableau « Ma semaine » selon l'étiquette
+export const LIGNE_ETIQUETTE: Record<string, string> = {
+  "Télétravail": "#fce7f3",
+  "Férié": "#f3e8ff",
+  CP: "#bfdbfe",
+  Maladie: "#dbeafe",
+  Formation: "#cffafe",
+  "Ecole (alternant)": "#fef9c3",
+  "Absence exceptionnelle": "#ccfbf1",
+  "Journée de travail": "#dcfce7",
+  "Congé sans solde": "#ffedd5",
+  "Récupération d'heure": "#fee2e2",
+  RTT: "#f3f4f6",
+  "Férié (travaillé)": "#fdf2f8",
+  "Journée solidarité": "#e0e7ff",
+};
+
+/** « 23 nov. » */
+export const jourMoisCourt = (d: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(d.slice(0, 10) + "T12:00:00Z"));
