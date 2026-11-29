@@ -46,7 +46,7 @@ export default function MotDePasse() {
     try {
       await api("/auth/mot-de-passe", { json: { token, motDePasse: mdp } });
       await rafraichir();
-      window.location.replace("/");
+      window.location.replace("/?mdp=ok");
     } catch (err) {
       setErreur((err as Error).message);
     } finally {

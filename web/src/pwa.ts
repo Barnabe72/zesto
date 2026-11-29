@@ -30,7 +30,8 @@ window.addEventListener("appinstalled", () => {
 
 export const estIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const estInstallee = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+  ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some((m) => window.matchMedia(`(display-mode: ${m})`).matches) ||
+  (navigator as unknown as { standalone?: boolean }).standalone === true;
 
 /** État d'installation : « possible » (bouton natif), « ios » (guide manuel), « installee » ou « indisponible ». */
 export function useInstallation() {

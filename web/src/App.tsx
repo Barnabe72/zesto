@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { doitInstaller, InstallerApp } from "./components/InstallerApp";
 import { aRole, useSession } from "./session";
 import { Layout } from "./components/Layout";
 import { Chargement } from "./components/ui";
@@ -15,6 +16,13 @@ import CommandeCommunication from "./pages/CommandeCommunication";
 import Compte from "./pages/Compte";
 
 export default function App() {
+  const { pathname } = useLocation();
+  // ZESTO ne s'utilise qu'en application installée (PWA), sauf la page du lien « choisir mon mot de passe »
+  if (doitInstaller(pathname)) return <InstallerApp />;
+  return <Portail />;
+}
+
+function Portail() {
   const { me, chargement } = useSession();
   // Comme les groupes Softr : seules les équipes Back-office et Distance ont les pages personnelles
   const equipe = aRole(me, "backOffice", "distance");
