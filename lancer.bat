@@ -44,6 +44,7 @@ for %%P in (5173 3000) do (
 echo.
 echo ZESTO demarre sur http://localhost:5173 - pour arreter : fermez cette fenetre.
 echo.
-start "" cmd /c "timeout /t 6 >nul & start http://localhost:5173"
+rem La page s'ouvre toute seule des que ZESTO est pret
+set "ZESTO_OUVRIR=1"
 call npm run dev
 pause

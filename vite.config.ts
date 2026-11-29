@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => ({
   base: mode === "demo" ? "./" : "/",
   plugins: [react()],
   resolve: { alias: { "@shared": path.resolve(import.meta.dirname, "shared") } },
-  server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:3000" } },
+  // ZESTO_OUVRIR=1 (posé par lancer.bat) : le navigateur s'ouvre tout seul dès que la page est prête
+  server: { port: 5173, strictPort: true, open: process.env.ZESTO_OUVRIR === "1", proxy: { "/api": "http://localhost:3000" } },
   build: { outDir: mode === "demo" ? "../dist-demo" : "../dist", emptyOutDir: true },
 }));
