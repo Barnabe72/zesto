@@ -1,0 +1,223 @@
+// Connexion ZESTO : e-mail + mot de passe.
+// - Premier accès et mot de passe oublié : lien envoyé par e-mail (30 min, usage unique) pour définir le mot de passe.
+// - Changement depuis « Mon compte » (mot de passe actuel requis).
+// - Un changement de mot de passe déconnecte les autres appareils.
+// Le jour du passage à Supabase, ce module est remplacé par Supabase Auth.
+
+import type { Request, Response, NextFunction } from "express";
+import { SignJWT, jwtVerify } from "jose";
+import nodemailer from "nodemailer";
+import { config, SERVICES_BACK_OFFICE } from "./config.js";
+import { repo } from "./data/index.js";
+import { changeLe, definirMotDePasse, verifierMotDePasse, verifierRegle } from "./credentials.js";
+import type { Role, SessionUser } from "../shared/types.js";
+
+const key = new TextEncoder().encode(config.sessionSecret);
+const COOKIE = "zesto_session";
+const liensUtilises = new Map<string, number>(); // jti -> expiration (usage unique des liens)
+const essais = new Map<string, number[]>(); // anti-force brute / anti-spam
+
+const norm = (s: string | null | undefined) => (s ?? "").trim().toLocaleLowerCase("fr");
+const normEmail = (v: unknown) => String(v ?? "").trim().toLowerCase();
+const emailValide = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+/** Limite : `max` tentatives par `cle` sur 15 minutes. Renvoie false si dépassé. */
+function limiter(cle: string, max: number): boolean {
+  const now = Date.now();
+  const recents = (essais.get(cle) ?? []).filter((t) => now - t < 15 * 60_000);
+  if (recents.length >= max) return false;
+  essais.set(cle, [...recents, now]);
+  return true;
+}
+
+export async function buildSessionUser(email: string): Promise<SessionUser | null> {
+  const e = normEmail(email);
+  const roles: Role[] = [];
+  if (config.tablette1.includes(e)) roles.push("tablette1");
+  if (config.tablette2.includes(e)) roles.push("tablette2");
+
+  const emp = await repo.findEmployeeByEmail(e);
+  const actif = emp && norm(emp.statut) === "actif";
+  if (!actif && roles.length === 0) return null;
+
+  if (emp && actif) {
+    const service = norm(emp.service);
+    if (SERVICES_BACK_OFFICE.some((s) => norm(s) === service)) roles.push("backOffice");
+    if (service === "commercial" || emp.pointageDistance) roles.push("distance");
+    if (service === "direction") roles.push("direction");
+  }
+  // Un compte tablette reste une pointeuse partagée, même s'il a une fiche dans Salarié(e)s :
+  // pas de pages personnelles (planning, congés, profil…), comme dans Softr.
+  const tablette = roles.includes("tablette1") || roles.includes("tablette2");
+  const salarie = actif && !tablette;
+  return {
+    email: e,
+    employeeId: salarie ? emp!.id : null,
+    nom: salarie ? emp!.nom : "",
+    prenom: salarie ? emp!.prenom : emp?.prenom || "Tablette",
+    service: salarie ? emp!.service?.trim() ?? null : null,
+    roles,
+  };
+}
+
+// --- Cache des sessions (évite de relire Airtable à chaque requête) ---
+const userCache = new Map<string, { at: number; user: SessionUser | null }>();
+async function cachedUser(email: string) {
+  const hit = userCache.get(email);
+  if (hit && Date.now() - hit.at < 60_000) return hit.user;
+  const user = await buildSessionUser(email);
+  userCache.set(email, { at: Date.now(), user });
+  return user;
+}
+
+declare module "express-serve-static-core" {
+  interface Request {
+    user?: SessionUser;
+  }
+}
+
+async function ouvrirSession(res: Response, email: string) {
+  const session = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(email)
+    .setAudience("session")
+    .setIssuedAt()
+    .setExpirationTime(`${config.sessionDays}d`)
+    .sign(key);
+  res.cookie(COOKIE, session, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: config.isProd,
+    maxAge: config.sessionDays * 86_400_000,
+    path: "/",
+  });
+}
+
+export async function requireUser(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = req.cookies?.[COOKIE];
+    if (!token) return res.status(401).json({ error: "Non connecté" });
+    const { payload } = await jwtVerify(token, key, { audience: "session" });
+    const email = String(payload.sub);
+    // Session ouverte avant le dernier changement de mot de passe : refusée
+    if ((payload.iat ?? 0) * 1000 < changeLe(email) - 1000) return res.status(401).json({ error: "Session expirée" });
+    const user = await cachedUser(email);
+    if (!user) return res.status(401).json({ error: "Accès retiré" });
+    req.user = user;
+    next();
+  } catch {
+    res.status(401).json({ error: "Session expirée" });
+  }
+}
+
+export function requireRole(...roles: Role[]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.user && roles.some((r) => req.user!.roles.includes(r))) return next();
+    res.status(403).json({ error: "Accès non autorisé" });
+  };
+}
+
+// --- Connexion ---
+export async function login(req: Request, res: Response) {
+  const email = normEmail(req.body?.email);
+  const motDePasse = String(req.body?.motDePasse ?? "");
+  if (!emailValide(email) || !motDePasse) return res.status(400).json({ error: "E-mail et mot de passe obligatoires" });
+  if (!limiter(`login:${email}`, 8) || !limiter(`login-ip:${req.ip}`, 30)) {
+    return res.status(429).json({ error: "Trop de tentatives. Réessayez dans 15 minutes ou réinitialisez votre mot de passe." });
+  }
+  const ok = await verifierMotDePasse(email, motDePasse);
+  const user = ok ? await buildSessionUser(email) : null;
+  if (!ok || !user) return res.status(401).json({ error: "E-mail ou mot de passe incorrect" });
+  essais.delete(`login:${email}`);
+  await ouvrirSession(res, email);
+  res.json({ ok: true });
+}
+
+// --- Premier accès / mot de passe oublié ---
+const transport = config.smtp.host
+  ? nodemailer.createTransport({
+      host: config.smtp.host,
+      port: config.smtp.port,
+      secure: config.smtp.port === 465,
+      auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+    })
+  : null;
+
+export async function demanderLien(req: Request, res: Response) {
+  const email = normEmail(req.body?.email);
+  if (!emailValide(email)) return res.status(400).json({ error: "Adresse e-mail invalide" });
+  if (!limiter(`lien:${email}`, 5)) return res.status(429).json({ error: "Trop de demandes, réessayez dans quelques minutes." });
+
+  let devLink: string | undefined;
+  if (await buildSessionUser(email)) {
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(email)
+      .setAudience("mot-de-passe")
+      .setJti(crypto.randomUUID())
+      .setIssuedAt()
+      .setExpirationTime("30m")
+      .sign(key);
+    const lien = `${config.appUrl}/mot-de-passe?token=${encodeURIComponent(token)}`;
+    if (transport) {
+      await transport.sendMail({
+        from: config.smtp.from,
+        to: email,
+        subject: "Votre mot de passe ZESTO",
+        text: `Bonjour,\n\nPour créer ou réinitialiser votre mot de passe ZESTO, ouvrez ce lien (valable 30 minutes, utilisable une seule fois) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.`,
+        html: `<div style="font-family:system-ui,sans-serif;background:#FAF6EE;padding:32px"><div style="max-width:440px;margin:auto;background:#fff;border-radius:16px;padding:28px;color:#2B2A26"><h1 style="font-size:22px;margin:0 0 4px;letter-spacing:.04em">ZESTO</h1><p style="margin:0 0 16px;color:#6B675E;font-size:14px">L'atelier du ferment</p><p>Pour créer ou réinitialiser votre mot de passe, cliquez sur le bouton ci-dessous. Le lien est valable 30 minutes et ne fonctionne qu'une fois.</p><p style="margin:24px 0"><a href="${lien}" style="background:#4C6847;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;display:inline-block">Choisir mon mot de passe</a></p><p style="font-size:13px;color:#6B675E">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.</p></div></div>`,
+      });
+    } else {
+      console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
+      if (config.provider === "mock") devLink = lien;
+    }
+  }
+  // Même réponse que l'e-mail soit connu ou non (on ne révèle pas qui est salarié).
+  res.json({ ok: true, devLink });
+}
+
+/** Définit le mot de passe à partir du lien reçu par e-mail, puis connecte le salarié. */
+export async function definirDepuisLien(req: Request, res: Response) {
+  let email: string;
+  let jti: string;
+  let exp: number;
+  try {
+    const { payload } = await jwtVerify(String(req.body?.token ?? ""), key, { audience: "mot-de-passe" });
+    email = String(payload.sub);
+    jti = String(payload.jti);
+    exp = (payload.exp ?? 0) * 1000;
+  } catch {
+    return res.status(400).json({ error: "Ce lien a expiré. Demandez-en un nouveau." });
+  }
+  for (const [k, e] of liensUtilises) if (e < Date.now()) liensUtilises.delete(k);
+  if (liensUtilises.has(jti)) return res.status(400).json({ error: "Ce lien a déjà été utilisé. Demandez-en un nouveau." });
+
+  const erreur = verifierRegle(req.body?.motDePasse);
+  if (erreur) return res.status(400).json({ error: erreur });
+  if (!(await buildSessionUser(email))) return res.status(403).json({ error: "Ce compte n'a plus accès à ZESTO." });
+
+  liensUtilises.set(jti, exp);
+  await definirMotDePasse(email, req.body.motDePasse);
+  userCache.delete(email);
+  await ouvrirSession(res, email);
+  res.json({ ok: true });
+}
+
+/** Changement depuis « Mon compte » : l'appareil courant reste connecté, les autres sont déconnectés. */
+export async function changerMotDePasse(req: Request, res: Response) {
+  const email = req.user!.email;
+  if (!limiter(`change:${email}`, 8)) return res.status(429).json({ error: "Trop de tentatives, réessayez plus tard." });
+  if (!(await verifierMotDePasse(email, String(req.body?.actuel ?? "")))) {
+    return res.status(400).json({ error: "Mot de passe actuel incorrect" });
+  }
+  const erreur = verifierRegle(req.body?.nouveau);
+  if (erreur) return res.status(400).json({ error: erreur });
+  await definirMotDePasse(email, req.body.nouveau);
+  await ouvrirSession(res, email);
+  res.json({ ok: true });
+}
+
+export function logout(_req: Request, res: Response) {
+  res.clearCookie(COOKIE, { path: "/" });
+  res.json({ ok: true });
+}

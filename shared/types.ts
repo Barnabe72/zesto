@@ -1,0 +1,150 @@
+// Types métier partagés entre le front et l'API.
+// Ils ne dépendent pas d'Airtable : la future implémentation Supabase renverra les mêmes objets.
+
+export type Role = "backOffice" | "distance" | "tablette1" | "tablette2" | "direction";
+
+export interface SessionUser {
+  email: string;
+  employeeId: string | null; // null pour les comptes tablettes qui ne sont pas des salarié(e)s
+  nom: string;
+  prenom: string;
+  service: string | null;
+  roles: Role[];
+}
+
+export interface Employee {
+  id: string;
+  prenom: string;
+  nom: string;
+  email: string | null;
+  email2: string | null;
+  service: string | null;
+  statut: string | null;
+  poste: string | null;
+  anciennete: string | null;
+  pointageDistance: boolean;
+  photoUrl: string | null;
+  dateNaissance: string | null;
+  telephone: string | null;
+  adresse: string | null;
+  responsable: string | null;
+  emailResponsable: string | null;
+  fermerSeul: boolean;
+  prioritaireOuverture: boolean;
+  remplacantOuverture: boolean;
+  securiteStricte: boolean;
+  cumulHeuresMajorees: number | null; // en secondes
+  cumulHeuresMajoreesCadre: number | null; // en secondes
+}
+
+export interface Birthday {
+  id: string;
+  name: string;
+}
+
+export interface Pointage {
+  id: string;
+  salarie: string; // nom affiché
+  date: string; // AAAA-MM-JJ
+  arrivee: string | null; // ISO
+  sortie: string | null; // ISO
+  pause: string | null; // minutes, "0" à "160"
+  service: string | null;
+  etiquette: string | null;
+  photoUrl: string | null;
+  commentaireSalarie: string;
+  commentaireManager: string;
+  validationManager: boolean;
+}
+
+export interface RecapSemaine {
+  id: string;
+  semaine: string;
+  premierJour: string | null;
+  tempsTravaille: number | null; // secondes
+  heuresTheoriques: number | null; // secondes
+  compteurHeures: number | null; // secondes
+  compteurMajore: number | null; // secondes
+  heuresNuit: number | null; // secondes
+  majorationParTranche: string | null;
+  commentaire: string;
+}
+
+export const NATURES_CONGES = [
+  "Congés payés",
+  "RTT",
+  "Récupération",
+  "Congés sans solde",
+  "Congés exceptionnelle ",
+] as const;
+
+export interface DemandeConge {
+  id: string;
+  dateDebut: string | null;
+  dateFin: string | null;
+  nature: string | null;
+  statut: string | null; // Validé / En attente / Refusé
+  commentaire: string;
+  commentaireManager: string;
+  nombreJours: number | null;
+  dateCreation: string | null;
+}
+
+export interface NouvelleDemandeConge {
+  dateDebut: string;
+  dateFin: string;
+  nature: string;
+  commentaire?: string;
+  nombreJours?: number;
+}
+
+export interface Contrat {
+  id: string;
+  reference: string;
+  type: string | null;
+  statut: string | null;
+  tempsHebdo: string | null;
+  dateEmbauche: string | null;
+  dateSortie: string | null;
+  // Horaires contractuels par jour (secondes depuis minuit), lundi -> dimanche
+  horaires: { arrivee: number | null; depart: number | null }[];
+}
+
+export interface Communication {
+  id: string;
+  nom: string;
+  type: string | null;
+  datePublication: string | null;
+  resume: string;
+  message: string;
+  pieces: { url: string; filename: string }[];
+}
+
+export interface ArticleStock {
+  id: string;
+  nom: string;
+  notes: string;
+  imageUrl: string | null;
+  stockActuel: number | null;
+  seuilCritique: number | null;
+  statutCommande: string | null;
+}
+
+export const STATUTS_MOUVEMENT = ["A commander", "En livraison", "Entré", "Sortie"] as const;
+
+export interface Mouvement {
+  id: string;
+  nom: string;
+  article: string | null;
+  statut: string | null;
+  nombre: number | null;
+  dateCreation: string | null;
+}
+
+export interface NouveauMouvement {
+  articleId: string;
+  nombre: number;
+  statut: string;
+}
+
+export const PAUSE_OPTIONS = ["0", ...Array.from({ length: 30 }, (_, i) => String(15 + i * 5))];

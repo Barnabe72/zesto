@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-creme text-encre font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-titre text-encre;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-sauge-500 ring-offset-2 ring-offset-creme;
+  }
+}
+
+@layer components {
+  .carte {
+    @apply bg-white rounded-carte border border-creme-300/70 shadow-carte;
+  }
+  .champ {
+    @apply w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-2.5 text-[15px] text-encre placeholder:text-encre-pale focus:border-sauge-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sauge-100;
+  }
+  .etiquette-champ {
+    @apply mb-1.5 block text-sm font-medium text-encre;
+  }
+  .pb-safe {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
