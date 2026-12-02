@@ -20,6 +20,7 @@ interface Entree {
   empreinte: string; // base64 ("" = accès retiré)
   modifieLe: string; // ISO : les sessions ouvertes avant cette date sont refusées
   derniereConnexion?: string; // ISO
+  invitationLe?: string; // ISO : dernière invitation envoyée par e-mail (tant qu'aucun mot de passe n'est choisi)
 }
 
 let store: Record<string, Entree> = {};
@@ -83,10 +84,22 @@ export function noterConnexion(email: string) {
   sauver();
 }
 
+/** Note l'envoi d'une invitation (sans toucher à modifieLe : les liens déjà envoyés restent valables). */
+export function noterInvitation(email: string) {
+  const e = store[cle(email)];
+  if (e) e.invitationLe = new Date().toISOString();
+  else store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date(0).toISOString(), invitationLe: new Date().toISOString() };
+  sauver();
+}
+
 /** Infos affichées aux administrateurs (jamais l'empreinte). */
 export function infosCompte(email: string) {
   const e = store[cle(email)];
-  return { motDePasseLe: e?.empreinte ? e.modifieLe : null, derniereConnexion: e?.derniereConnexion ?? null };
+  return {
+    motDePasseLe: e?.empreinte ? e.modifieLe : null,
+    derniereConnexion: e?.derniereConnexion ?? null,
+    invitationLe: e && !e.empreinte ? e.invitationLe ?? null : null,
+  };
 }
 
 /** Date (ms) du dernier changement de mot de passe, ou 0. */

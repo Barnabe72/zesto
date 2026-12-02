@@ -1,11 +1,20 @@
 # Mettre ZESTO en ligne chez Infomaniak (Hébergement Web + Node.js)
 
-Hébergement : `4s52ru.ftp.infomaniak.com`, utilisateur `4s52ru_bromagne`. Adresse prévue : https://zesto.latelierduferment.com
+Hébergement : `4s52ru.ftp.infomaniak.com`, utilisateur `4s52ru_bromagne`. Adresse : https://zesto.latelierduferment.com (en ligne depuis le 2 déc. 2026, certificat Let's Encrypt renouvelé automatiquement).
 
 ## 1. Créer le site Node.js (Manager Infomaniak)
 1. Manager → Hébergement Web → l'hébergement → **Ajouter** → **Projet avec technologies avancées** → **Node.js**.
 2. Domaine : `zesto.latelierduferment.com`.
 3. Laisser les réglages par défaut ; on remplit les commandes à l'étape 4.
+
+## DNS (zone chez Shopify)
+Le domaine `latelierduferment.com` est géré chez Shopify (Paramètres → Domaines → Paramètres DNS).
+- Enregistrement **A** : Nom `zesto` (et pas le nom complet : Shopify ajoute `.latelierduferment.com` tout seul) → **185.125.27.89** (IPv4 de l'hébergement, visible dans le tableau de bord de l'hébergement Infomaniak).
+- Pas d'AAAA (Shopify le refuse, inutile).
+- Ne pas utiliser la section « Sous-domaines » de Shopify (elle pointe vers des services Shopify).
+- Vérifier : https://dns.google/resolve?name=zesto.latelierduferment.com&type=A doit renvoyer 185.125.27.89.
+- Symptômes d'une mauvaise IP : « The web host … does not exist » en http et Let's Encrypt « aucune réponse ».
+- Ensuite : site → SSL → **Installer un certificat** → **Let's Encrypt**.
 
 ## 2. Se connecter en SSH
 Depuis PowerShell (Windows 10/11 a SSH intégré) :
@@ -51,6 +60,15 @@ Redémarrer ensuite le site depuis le Manager.
 
 ## Mettre à jour ZESTO
 En SSH dans le dossier du site : `git pull`, puis **Redémarrer** dans le Manager (la commande de construction recompile).
+
+## Envoi des e-mails (invitations, mot de passe oublié)
+La messagerie de L'atelier du ferment est chez **Google Workspace** ; ZESTO envoie depuis `admin@latelierduferment.com`.
+1. Se connecter à Google avec `admin@latelierduferment.com`. La validation en deux étapes doit être activée sur ce compte.
+2. Ouvrir https://myaccount.google.com/apppasswords → nom « ZESTO » → **Créer** : noter le mot de passe de 16 lettres.
+3. En SSH dans le dossier du site : `npm run configurer`, Entrée pour garder les valeurs déjà en place, répondre **o** à « Configurer l'envoi des e-mails », puis : serveur `smtp.gmail.com`, port `587`, adresse `admin@latelierduferment.com`, le mot de passe de 16 lettres. Répondre **N** au changement du mot de passe admin.
+4. **Redémarrer** le site. Sur la page **Comptes**, le bandeau jaune disparaît et les boutons deviennent **Inviter**.
+
+Invitations : bouton **Inviter** (une personne) ou **Inviter les salarié(e)s sans mot de passe** (tous ceux jamais invités, une adresse par fiche). Lien valable 7 jours, utilisable une seule fois ; ensuite « Mot de passe oublié » (lien 30 min).
 
 ## À sauvegarder
 Le dossier `data/` (mots de passe, abonnements aux notifications) et le fichier `.env`.

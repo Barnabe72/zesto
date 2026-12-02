@@ -2,7 +2,7 @@
 // Les mots de passe sont stockés par ZESTO (data/credentials.json), jamais dans Airtable.
 
 import { useMemo, useState } from "react";
-import { KeyRound, Search, Link2, Mail, Copy, Check, ShieldCheck, Tablet, UserRound, LockKeyhole, UserX, Wand2 } from "lucide-react";
+import { KeyRound, Search, Link2, Mail, Copy, Check, ShieldCheck, Tablet, UserRound, LockKeyhole, UserX, Wand2, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useSession } from "../session";
@@ -54,6 +54,7 @@ function Copier({ texte }: { texte: string }) {
 }
 
 type Action = { type: "lien" | "provisoire" | "retirer"; compte: CompteAdmin } | null;
+type ResultatInvitations = { envoyes: { email: string; invitationLe: string | null }[]; echecs: string[] };
 
 export default function Comptes() {
   const { me } = useSession();
@@ -65,6 +66,7 @@ export default function Comptes() {
   const [lien, setLien] = useState<string | null>(null);
   const [mdp, setMdp] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [inviterTous, setInviterTous] = useState(false);
 
   const comptes = data?.comptes ?? [];
   const compte = (f: Filtre) =>
@@ -102,6 +104,8 @@ export default function Comptes() {
   }
 
   const fermer = () => setAction(null);
+  // Salarié(e)s à inviter (estimation : une fiche avec deux adresses n'est invitée qu'une fois côté serveur)
+  const aInviter = comptes.filter((c) => c.type === "salarie" && !c.motDePasseLe && !c.invitationLe).length;
 
   return (
     <section className="flex flex-col gap-5 pb-10">
@@ -109,6 +113,13 @@ export default function Comptes() {
         titre="Comptes et mots de passe"
         sousTitre="Qui a accès à ZESTO. Les mots de passe restent dans ZESTO : rien n'est écrit dans Airtable."
         icone={<KeyRound size={24} aria-hidden />}
+        action={
+          data?.smtp && aInviter > 0 ? (
+            <Bouton icone={<Send size={16} />} onClick={() => setInviterTous(true)}>
+              Inviter les salarié(e)s sans mot de passe
+            </Bouton>
+          ) : undefined
+        }
       />
 
       {/* Synthèse */}
@@ -139,7 +150,8 @@ export default function Comptes() {
 
       {data && !data.smtp && (
         <div className="rounded-xl border border-soleil-500/30 bg-soleil-50 px-4 py-3 text-sm text-soleil-600">
-          Aucun envoi d'e-mail n'est configuré : les liens s'affichent ici pour que vous les transmettiez vous-même (SMS, WhatsApp…).
+          Aucun envoi d'e-mail n'est configuré : les liens s'affichent ici pour que vous les transmettiez vous-même (SMS, WhatsApp…). Pour envoyer les
+          invitations automatiquement, configurez l'envoi d'e-mails sur le serveur (« npm run configurer »).
         </div>
       )}
 
@@ -203,6 +215,8 @@ export default function Comptes() {
                   <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                     {c.motDePasseLe ? (
                       <span className="font-semibold text-vert-700">Mot de passe défini le {dateHeure(c.motDePasseLe)}</span>
+                    ) : c.invitationLe ? (
+                      <span className="font-semibold text-accent-700">Invitation envoyée le {dateHeure(c.invitationLe)}</span>
                     ) : (
                       <span className="font-semibold text-accent-700">Pas encore de mot de passe</span>
                     )}
@@ -212,9 +226,12 @@ export default function Comptes() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Bouton variant="secondaire" taille="sm" icone={<Link2 size={16} />} onClick={() => ouvrir("lien", c)}>
-                    Lien
-                  </Bouton>
+                  {/* Le compte local « admin » n'a pas d'adresse e-mail : pas d'invitation possible */}
+                  {c.email.includes("@") && (
+                    <Bouton variant="secondaire" taille="sm" icone={data.smtp ? <Mail size={16} /> : <Link2 size={16} />} onClick={() => ouvrir("lien", c)}>
+                      {data.smtp ? (c.invitationLe ? "Réinviter" : "Inviter") : "Lien"}
+                    </Bouton>
+                  )}
                   <Bouton variant="secondaire" taille="sm" icone={<LockKeyhole size={16} />} onClick={() => ouvrir("provisoire", c)}>
                     Mot de passe
                   </Bouton>
@@ -231,12 +248,20 @@ export default function Comptes() {
       )}
 
       {/* Lien « Choisir mon mot de passe » */}
-      <Fenetre ouvert={action?.type === "lien"} onFermer={fermer} titre="Lien de mot de passe">
+      <Fenetre ouvert={action?.type === "lien"} onFermer={fermer} titre={data?.smtp ? "Inviter sur ZESTO" : "Lien de mot de passe"}>
         {action && (
           <div className="space-y-4 text-sm">
             <p className="m-0">
-              Lien pour <b>{action.compte.nom}</b> ({action.compte.email}) : il permet de choisir son mot de passe. Valable 30 minutes, utilisable une seule
-              fois.
+              {data?.smtp ? (
+                <>
+                  <b>{action.compte.nom}</b> reçoit un e-mail de bienvenue à <b>{action.compte.email}</b> avec un lien pour choisir son mot de passe.
+                </>
+              ) : (
+                <>
+                  Lien pour <b>{action.compte.nom}</b> ({action.compte.email}) : il permet de choisir son mot de passe.
+                </>
+              )}{" "}
+              Lien valable 7 jours, utilisable une seule fois.
             </p>
             {lien ? (
               <div className="space-y-2">
@@ -253,15 +278,18 @@ export default function Comptes() {
                     chargement={envoi}
                     onClick={() =>
                       executer(async () => {
-                        const r = await api<{ envoye: boolean; lien?: string }>("/admin/comptes/lien", { json: { email: action.compte.email, envoyer: true } });
+                        const r = await api<{ envoye: boolean; lien?: string } & Partial<CompteAdmin>>("/admin/comptes/lien", {
+                          json: { email: action.compte.email, envoyer: true },
+                        });
                         if (r.envoye) {
-                          toast("succes", "Lien envoyé par e-mail");
+                          majCompte(action.compte.email, { invitationLe: r.invitationLe ?? null });
+                          toast("succes", `Invitation envoyée à ${action.compte.email}`);
                           fermer();
                         } else setLien(r.lien ?? null);
                       })
                     }
                   >
-                    Envoyer par e-mail
+                    Envoyer l'invitation par e-mail
                   </Bouton>
                 )}
                 <Bouton
@@ -281,6 +309,46 @@ export default function Comptes() {
             )}
           </div>
         )}
+      </Fenetre>
+
+      {/* Invitation groupée */}
+      <Fenetre
+        ouvert={inviterTous}
+        onFermer={() => setInviterTous(false)}
+        titre="Inviter les salarié(e)s sans mot de passe"
+        pied={
+          <>
+            <Bouton variant="secondaire" onClick={() => setInviterTous(false)}>
+              Annuler
+            </Bouton>
+            <Bouton
+              icone={<Send size={16} />}
+              chargement={envoi}
+              onClick={() =>
+                executer(async () => {
+                  const r = await api<ResultatInvitations>("/admin/comptes/inviter", { json: {} });
+                  r.envoyes.forEach((e) => majCompte(e.email, { invitationLe: e.invitationLe }));
+                  const n = r.envoyes.length;
+                  toast(
+                    r.echecs.length ? "erreur" : "succes",
+                    `${n} invitation${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""}` + (r.echecs.length ? ` · échec pour ${r.echecs.join(", ")}` : ""),
+                  );
+                  setInviterTous(false);
+                })
+              }
+            >
+              Envoyer les invitations
+            </Bouton>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm">
+          <p className="m-0">
+            Chaque salarié(e) actif qui n'a pas encore de mot de passe et n'a jamais été invité(e) reçoit un e-mail de bienvenue avec un lien pour choisir son
+            mot de passe (valable 7 jours). Une seule adresse par fiche Salarié(e)s.
+          </p>
+          <p className="m-0 text-encre-douce">Environ {aInviter} personne{aInviter > 1 ? "s" : ""}. Les tablettes et le compte admin ne sont pas concernés.</p>
+        </div>
       </Fenetre>
 
       {/* Mot de passe provisoire */}

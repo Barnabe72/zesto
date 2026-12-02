@@ -13,7 +13,7 @@ ZESTO : portail salarié(e)s de L'atelier du ferment (PWA). **Reproduction à l'
 - Production : serveur compilé (`npm run build` → `build/`, lancé par `npm start` = `node build/server/index.js`). Contrôle : `/api/sante`.
 
 ## Connexion
-E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`, empreintes scrypt dans `data/credentials.json`). Premier accès et oubli : lien par e-mail (30 min, usage unique). Accès accordé si la fiche Salarié(e)s est « Actif » (E-mail ou E-mail 2) ou si l'adresse est un compte tablette. Un changement de mot de passe déconnecte les autres appareils.
+E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`, empreintes scrypt dans `data/credentials.json`). Invitation par un administrateur (page Comptes) : lien par e-mail valable 7 jours ; oubli : lien 30 min. Liens à usage unique (y compris après redémarrage). E-mails via Google Workspace (`smtp.gmail.com`, mot de passe d'application de admin@latelierduferment.com). Accès accordé si la fiche Salarié(e)s est « Actif » (E-mail ou E-mail 2) ou si l'adresse est un compte tablette. Un changement de mot de passe déconnecte les autres appareils.
 
 ## Règles
 - Reproduire Softr à l'identique (design « Nuit et ambre ») : s'aligner sur le code des blocs Softr, ne rien inventer. Ne jamais modifier l'app Softr (lecture seule).

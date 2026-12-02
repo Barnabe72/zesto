@@ -1,5 +1,6 @@
 // Connexion ZESTO : e-mail + mot de passe.
-// - Premier accès et mot de passe oublié : lien envoyé par e-mail (30 min, usage unique) pour définir le mot de passe.
+// - Mot de passe oublié : lien envoyé par e-mail (30 min, usage unique) pour définir le mot de passe.
+// - Invitation par un administrateur (page Comptes) : même lien, valable 7 jours.
 // - Changement depuis « Mon compte » (mot de passe actuel requis).
 // - Un changement de mot de passe déconnecte les autres appareils.
 // Le jour du passage à Supabase, ce module est remplacé par Supabase Auth.
@@ -163,33 +164,72 @@ const transport = config.smtp.host
     })
   : null;
 
-/** Crée un lien « Choisir mon mot de passe » (30 min, usage unique). */
-export async function creerLienMotDePasse(email: string) {
+/**
+ * Crée un lien « Choisir mon mot de passe », à usage unique.
+ * - Mot de passe oublié : valable 30 minutes.
+ * - Invitation envoyée par un administrateur : valable 7 jours.
+ */
+export async function creerLienMotDePasse(email: string, invitation = false) {
   const token = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(email)
     .setAudience("mot-de-passe")
     .setJti(crypto.randomUUID())
     .setIssuedAt()
-    .setExpirationTime("30m")
+    .setExpirationTime(invitation ? "7d" : "30m")
     .sign(key);
   return `${config.appUrl}/mot-de-passe?token=${encodeURIComponent(token)}`;
 }
 
 export const smtpConfigure = () => !!transport;
 
-/** Envoie le lien par e-mail. Renvoie false si aucun SMTP n'est configuré (le lien est alors écrit dans les logs). */
-export async function envoyerLien(email: string, lien: string) {
+const echapper = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Gabarit commun des e-mails ZESTO (charte Nuit et ambre). */
+function gabarit(paragraphes: string[], bouton: { texte: string; lien: string }, note: string) {
+  const p = paragraphes.map((t) => `<p style="margin:0 0 12px">${t}</p>`).join("");
+  return `<div style="font-family:Inter,system-ui,sans-serif;background:#FBF7F0;padding:32px"><div style="max-width:460px;margin:auto;background:#fff;border:1px solid #ECE3D6;border-radius:16px;padding:28px;color:#1E2340;font-size:15px;line-height:1.5"><h1 style="font-size:22px;margin:0 0 4px;letter-spacing:.04em">ZESTO</h1><p style="margin:0 0 20px;color:#6B6577;font-size:14px">L'atelier du ferment</p>${p}<p style="margin:24px 0"><a href="${bouton.lien}" style="background:#B35A14;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;display:inline-block;font-weight:600">${bouton.texte}</a></p><p style="margin:0;font-size:13px;color:#6B6577">${note}</p></div></div>`;
+}
+
+/**
+ * Envoie le lien par e-mail. Renvoie false si aucun SMTP n'est configuré (le lien est alors écrit dans les logs).
+ * `invitation` : premier accès proposé par un administrateur (lien 7 jours, message de bienvenue).
+ */
+export async function envoyerLien(email: string, lien: string, invitation?: { prenom?: string }) {
   if (!transport) {
     console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
     return false;
+  }
+  if (invitation) {
+    const bonjour = invitation.prenom ? `Bonjour ${invitation.prenom},` : "Bonjour,";
+    await transport.sendMail({
+      from: config.smtp.from,
+      to: email,
+      subject: "Bienvenue sur ZESTO, votre portail salarié(e)s",
+      text: `${bonjour}\n\nVotre accès à ZESTO, le portail salarié(e)s de L'atelier du ferment, est prêt.\n\nPour commencer, choisissez votre mot de passe avec ce lien (valable 7 jours, utilisable une seule fois) :\n${lien}\n\nEnsuite, installez l'application sur votre téléphone : la page vous guide.\nPour vous connecter : votre adresse e-mail (${email}) et le mot de passe choisi.\n\nÀ bientôt sur ZESTO !`,
+      html: gabarit(
+        [
+          echapper(bonjour),
+          "Votre accès à <b>ZESTO</b>, le portail salarié(e)s de L'atelier du ferment, est prêt : pointage, planning, congés et communication interne.",
+          "Pour commencer, choisissez votre mot de passe. Ensuite, installez l'application sur votre téléphone : la page vous guide.",
+          `Pour vous connecter : votre adresse e-mail (<b>${echapper(email)}</b>) et le mot de passe choisi.`,
+        ],
+        { texte: "Choisir mon mot de passe", lien },
+        "Le lien est valable 7 jours et ne fonctionne qu'une fois. S'il a expiré, utilisez « Mot de passe oublié » sur la page de connexion.",
+      ),
+    });
+    return true;
   }
   await transport.sendMail({
     from: config.smtp.from,
     to: email,
     subject: "Votre mot de passe ZESTO",
     text: `Bonjour,\n\nPour créer ou réinitialiser votre mot de passe ZESTO, ouvrez ce lien (valable 30 minutes, utilisable une seule fois) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.`,
-    html: `<div style="font-family:Inter,system-ui,sans-serif;background:#FBF7F0;padding:32px"><div style="max-width:440px;margin:auto;background:#fff;border:1px solid #ECE3D6;border-radius:16px;padding:28px;color:#1E2340"><h1 style="font-size:22px;margin:0 0 4px;letter-spacing:.04em">ZESTO</h1><p style="margin:0 0 16px;color:#6B6577;font-size:14px">L'atelier du ferment</p><p>Pour créer ou réinitialiser votre mot de passe, cliquez sur le bouton ci-dessous. Le lien est valable 30 minutes et ne fonctionne qu'une fois.</p><p style="margin:24px 0"><a href="${lien}" style="background:#B35A14;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;display:inline-block;font-weight:600">Choisir mon mot de passe</a></p><p style="font-size:13px;color:#6B6577">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.</p></div></div>`,
+    html: gabarit(
+      ["Pour créer ou réinitialiser votre mot de passe, cliquez sur le bouton ci-dessous. Le lien est valable 30 minutes et ne fonctionne qu'une fois."],
+      { texte: "Choisir mon mot de passe", lien },
+      "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.",
+    ),
   });
   return true;
 }
@@ -218,16 +258,19 @@ export async function definirDepuisLien(req: Request, res: Response) {
   let email: string;
   let jti: string;
   let exp: number;
+  let emisLe: number;
   try {
     const { payload } = await jwtVerify(String(req.body?.token ?? ""), key, { audience: "mot-de-passe" });
     email = String(payload.sub);
     jti = String(payload.jti);
     exp = (payload.exp ?? 0) * 1000;
+    emisLe = (payload.iat ?? 0) * 1000;
   } catch {
     return res.status(400).json({ error: "Ce lien a expiré. Demandez-en un nouveau." });
   }
   for (const [k, e] of liensUtilises) if (e < Date.now()) liensUtilises.delete(k);
-  if (liensUtilises.has(jti)) return res.status(400).json({ error: "Ce lien a déjà été utilisé. Demandez-en un nouveau." });
+  // Usage unique, même après un redémarrage : un lien émis avant le dernier changement de mot de passe ne sert plus
+  if (liensUtilises.has(jti) || emisLe < changeLe(email) - 1000) return res.status(400).json({ error: "Ce lien a déjà été utilisé. Demandez-en un nouveau." });
 
   const erreur = verifierRegle(req.body?.motDePasse);
   if (erreur) return res.status(400).json({ error: erreur });

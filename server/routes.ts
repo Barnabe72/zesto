@@ -17,7 +17,7 @@ import {
   requireUser,
   smtpConfigure,
 } from "./auth.js";
-import { definirMotDePasse, infosCompte, retirerMotDePasse, verifierRegle } from "./credentials.js";
+import { definirMotDePasse, infosCompte, noterInvitation, retirerMotDePasse, verifierRegle } from "./credentials.js";
 import { isIsoDate, parisToday } from "./time.js";
 import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type CompteAdmin, type Pointage, type Role } from "../shared/types.js";
 import { calculerHeures, weekKey } from "../shared/calculs.js";
@@ -277,7 +277,7 @@ api.get(
   requireRole("admin"),
   wrap(async (_req, res) => {
     const comptes = new Map<string, CompteAdmin>();
-    const ajouter = (email: string | null, c: Omit<CompteAdmin, "email" | "motDePasseLe" | "derniereConnexion">) => {
+    const ajouter = (email: string | null, c: Omit<CompteAdmin, "email" | "motDePasseLe" | "derniereConnexion" | "invitationLe">) => {
       const e = email?.trim().toLowerCase();
       if (!e || comptes.has(e)) return;
       comptes.set(e, { email: e, ...c, ...infosCompte(e) });
@@ -307,15 +307,49 @@ api.get(
   }),
 );
 
-// Lien « Choisir mon mot de passe » : envoyé par e-mail, ou renvoyé à l'administrateur pour qu'il le transmette
+// Invitation « Choisir mon mot de passe » (lien 7 jours) : envoyée par e-mail, ou renvoyée à l'administrateur pour qu'il la transmette
 api.post(
   "/admin/comptes/lien",
   requireRole("admin"),
   wrap(async (req, res) => {
     const email = await compteAutorise(req.body?.email);
-    const lien = await creerLienMotDePasse(email);
-    if (req.body?.envoyer && (await envoyerLien(email, lien))) return res.json({ envoye: true });
+    const lien = await creerLienMotDePasse(email, true);
+    if (req.body?.envoyer) {
+      const user = await buildSessionUser(email);
+      if (await envoyerLien(email, lien, { prenom: user?.prenom })) {
+        noterInvitation(email);
+        return res.json({ envoye: true, ...infosCompte(email) });
+      }
+    }
     res.json({ envoye: false, lien });
+  }),
+);
+
+// Invitation groupée : tous les salarié(e)s actifs sans mot de passe et jamais invités (une seule adresse par fiche)
+api.post(
+  "/admin/comptes/inviter",
+  requireRole("admin"),
+  wrap(async (_req, res) => {
+    if (!smtpConfigure()) throw httpError(400, "Aucun envoi d'e-mail n'est configuré sur le serveur.");
+    const exclus = new Set([...config.tablette1, ...config.tablette2, ...config.admins]);
+    const envoyes: { email: string; invitationLe: string | null }[] = [];
+    const echecs: string[] = [];
+    for (const emp of await repo.listActiveEmployees()) {
+      const adresses = [emp.email, emp.email2].map((e) => e?.trim().toLowerCase() ?? "").filter((e) => e && !exclus.has(e));
+      // Fiche déjà active (une de ses adresses a un mot de passe) ou déjà invitée : on passe
+      if (!adresses.length || adresses.some((e) => infosCompte(e).motDePasseLe || infosCompte(e).invitationLe)) continue;
+      const email = adresses[0];
+      try {
+        const lien = await creerLienMotDePasse(email, true);
+        await envoyerLien(email, lien, { prenom: emp.prenom || undefined });
+        noterInvitation(email);
+        envoyes.push({ email, invitationLe: infosCompte(email).invitationLe });
+      } catch (e) {
+        console.error(`[invitation] ${email} :`, (e as Error).message);
+        echecs.push(email);
+      }
+    }
+    res.json({ envoyes, echecs });
   }),
 );
 

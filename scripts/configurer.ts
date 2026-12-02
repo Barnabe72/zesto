@@ -58,11 +58,15 @@ if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
 env.VAPID_SUBJECT ||= "mailto:contact@latelierduferment.com";
 
 if ((await demander("\nConfigurer l'envoi des e-mails (SMTP) maintenant ? (o/N) : ")).toLowerCase() === "o") {
-  await valeur("SMTP_HOST", "Serveur SMTP", "mail.infomaniak.com");
+  // Messagerie de L'atelier du ferment : Google Workspace (smtp.gmail.com).
+  // Le mot de passe est un « mot de passe d'application » Google (16 lettres), pas celui de la boîte.
+  console.log("  Google Workspace : créez un mot de passe d'application sur https://myaccount.google.com/apppasswords (compte expéditeur).");
+  await valeur("SMTP_HOST", "Serveur SMTP", "smtp.gmail.com");
   await valeur("SMTP_PORT", "Port SMTP", "587");
-  await valeur("SMTP_USER", "Utilisateur SMTP (adresse e-mail)");
-  await valeur("SMTP_PASS", "Mot de passe SMTP", "", true);
-  await valeur("SMTP_FROM", "Expéditeur", `L'atelier du ferment <${env.SMTP_USER}>`);
+  await valeur("SMTP_USER", "Adresse qui envoie les e-mails", "admin@latelierduferment.com");
+  await valeur("SMTP_PASS", "Mot de passe d'application (16 lettres, espaces ignorés)", "", true);
+  env.SMTP_PASS = env.SMTP_PASS.replace(/\s+/g, "");
+  await valeur("SMTP_FROM", "Expéditeur affiché", `ZESTO · L'atelier du ferment <${env.SMTP_USER}>`);
 }
 
 // Écriture du .env (lisible uniquement par le compte du serveur)
