@@ -157,8 +157,8 @@ export default function Comptes() {
       )}
       {data?.envoi === "airtable" && (
         <div className="rounded-xl border border-creme-400 bg-white px-4 py-3 text-sm text-encre-moyen">
-          Chaque fiche Salarié(e)s « Actif » sans mot de passe a son lien magique dans le champ « Lien magic Zesto » : écrit automatiquement (dans les
-          5 minutes, de 6 h à 21 h) et changé chaque jour par sécurité (valable 24 h). L'envoi se fait depuis Airtable (case à cocher de votre
+          Chaque fiche Salarié(e)s « Actif » a son lien magique dans le champ « Lien magic Zesto » : écrit automatiquement (dans les 5 minutes, de 6 h
+          à 21 h) et changé chaque jour par sécurité (valable 24 h). Pour un compte qui a déjà un mot de passe, le lien sert à le réinitialiser. L'envoi se fait depuis Airtable (case à cocher de votre
           automatisation). Mot de passe oublié : « Nouveau lien » ici, puis renvoyez-le depuis Airtable, ou définissez un mot de passe.
         </div>
       )}

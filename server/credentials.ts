@@ -92,6 +92,9 @@ export function noterInvitation(email: string) {
   sauver();
 }
 
+/** Date (ISO) du dernier lien magique écrit pour ce compte, qu'il ait un mot de passe ou non. */
+export const lienEcritLe = (email: string) => store[cle(email)]?.invitationLe ?? null;
+
 /** Infos affichées aux administrateurs (jamais l'empreinte). */
 export function infosCompte(email: string) {
   const e = store[cle(email)];

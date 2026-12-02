@@ -1,14 +1,15 @@
-// Lien magique automatique dans Airtable : pour chaque fiche Salarié(e)s « Actif » avec un e-mail et sans mot de passe
-// ZESTO, le lien « Choisir mon mot de passe » est écrit dans le champ « Lien magic Zesto » (toutes les 5 minutes,
-// de 6 h à 21 h). L'automatisation Airtable (Gmail) décide ensuite quand l'envoyer.
-// Sécurité : le lien est changé une fois par jour (valable 24 h), sans relancer l'automatisation, tant que la
-// personne n'a pas choisi son mot de passe. Un lien qui traîne dans Airtable ne sert donc pas longtemps.
+// Lien magique automatique dans Airtable : pour chaque fiche Salarié(e)s « Actif » avec un e-mail (tablettes comprises,
+// mot de passe déjà choisi ou non), le lien « Choisir mon mot de passe » est écrit dans le champ « Lien magic Zesto »
+// (toutes les 5 minutes, de 6 h à 21 h). Pour un compte qui a déjà un mot de passe, le lien sert à le réinitialiser.
+// L'automatisation Airtable (Gmail) décide ensuite quand l'envoyer.
+// Sécurité : le lien est changé une fois par jour (valable 24 h), sans relancer l'automatisation, et réécrit aussitôt
+// après un changement de mot de passe (l'ancien ne marche plus). Un lien qui traîne dans Airtable ne sert pas longtemps.
 // Avec un SMTP configuré, rien n'est fait ici : les invitations partent depuis la page « Comptes ».
 
 import { config } from "./config.js";
 import { repo } from "./data/index.js";
 import { modeEnvoi, transmettreLien } from "./auth.js";
-import { infosCompte, noterInvitation } from "./credentials.js";
+import { infosCompte, lienEcritLe, noterInvitation } from "./credentials.js";
 import { parisHour, parisToday } from "./time.js";
 import type { Employee } from "../shared/types.js";
 
@@ -34,11 +35,10 @@ async function tour() {
   // Hors des heures de bureau étendues, on ne sollicite pas Airtable
   const heure = parisHour();
   if (heure < 6 || heure >= 21 || modeEnvoi() !== "airtable") return;
-  const ex = exclus();
   for (const emp of await repo.listActiveEmployees()) {
     const adresses = adressesDe(emp);
-    if (!adresses.length || adresses.some((e) => ex.has(e) || infosCompte(e).motDePasseLe)) continue;
-    const invite = adresses.map((e) => infosCompte(e).invitationLe).find(Boolean);
+    if (!adresses.length) continue;
+    const invite = adresses.map((e) => lienEcritLe(e)).find(Boolean);
     // Déjà écrit aujourd'hui (heure de Paris) : rien à faire
     if (invite && parisToday(new Date(invite)) === parisToday()) continue;
     try {
