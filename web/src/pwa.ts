@@ -33,6 +33,21 @@ export const estInstallee = () =>
   ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some((m) => window.matchMedia(`(display-mode: ${m})`).matches) ||
   (navigator as unknown as { standalone?: boolean }).standalone === true;
 
+/**
+ * Suit le passage navigateur → application installée sans rechargement : avec « Ouvrir dans l'appli », Chrome déplace
+ * l'onglet déjà affiché dans la fenêtre de l'app, la page n'est pas rechargée et seul le mode d'affichage change.
+ */
+export function useModeAffichage() {
+  const [installee, setInstallee] = useState(estInstallee);
+  useEffect(() => {
+    const requetes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].map((m) => window.matchMedia(`(display-mode: ${m})`));
+    const f = () => setInstallee(estInstallee());
+    requetes.forEach((q) => q.addEventListener("change", f));
+    return () => requetes.forEach((q) => q.removeEventListener("change", f));
+  }, []);
+  return installee;
+}
+
 /** État d'installation : « possible » (bouton natif), « ios » (guide manuel), « installee » ou « indisponible ». */
 export function useInstallation() {
   const calc = () =>

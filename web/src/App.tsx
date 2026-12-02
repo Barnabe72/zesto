@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { doitInstaller, InstallerApp } from "./components/InstallerApp";
 import { aRole, useSession } from "./session";
+import { useModeAffichage } from "./pwa";
 import { Layout } from "./components/Layout";
 import { NotificationsObligatoires } from "./components/NotificationsObligatoires";
 import { Chargement } from "./components/ui";
@@ -19,6 +20,8 @@ import Comptes from "./pages/Comptes";
 
 export default function App() {
   const { pathname } = useLocation();
+  // Réaffiche la bonne page quand l'onglet passe dans la fenêtre de l'app (« Ouvrir dans l'appli »)
+  useModeAffichage();
   // ZESTO ne s'utilise qu'en application installée (PWA), sauf la page du lien « choisir mon mot de passe »
   if (doitInstaller(pathname)) return <InstallerApp />;
   return <Portail />;
