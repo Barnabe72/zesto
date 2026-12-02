@@ -176,5 +176,6 @@ export interface CompteAdmin {
   roles: Role[];
   motDePasseLe: string | null; // ISO, date de création / dernier changement ; null = pas de mot de passe
   derniereConnexion: string | null; // ISO
-  invitationLe: string | null; // ISO, dernière invitation e-mail (seulement tant qu'il n'y a pas de mot de passe)
+  invitationLe: string | null; // ISO, dernière invitation / lien magique écrit (seulement tant qu'il n'y a pas de mot de passe)
+  lienErreur?: string | null; // dernière erreur d'écriture du lien magique dans Airtable
 }

@@ -25,7 +25,7 @@ import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type CompteAdmin, typ
 import { calculerHeures, weekKey } from "../shared/calculs.js";
 import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
-import { aInviter } from "./invitations.js";
+import { aInviter, erreursLien } from "./invitations.js";
 
 const DEMARRAGE = new Date().toISOString();
 
@@ -280,10 +280,10 @@ api.get(
   requireRole("admin"),
   wrap(async (_req, res) => {
     const comptes = new Map<string, CompteAdmin>();
-    const ajouter = (email: string | null, c: Omit<CompteAdmin, "email" | "motDePasseLe" | "derniereConnexion" | "invitationLe">) => {
+    const ajouter = (email: string | null, c: Omit<CompteAdmin, "email" | "motDePasseLe" | "derniereConnexion" | "invitationLe" | "lienErreur">) => {
       const e = email?.trim().toLowerCase();
       if (!e || comptes.has(e)) return;
-      comptes.set(e, { email: e, ...c, ...infosCompte(e) });
+      comptes.set(e, { email: e, ...c, ...infosCompte(e), lienErreur: erreursLien.get(e) ?? null });
     };
     for (const emp of await repo.listActiveEmployees()) {
       const service = emp.service?.trim() || null;

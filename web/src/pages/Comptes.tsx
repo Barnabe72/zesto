@@ -223,8 +223,12 @@ export default function Comptes() {
                   <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                     {c.motDePasseLe ? (
                       <span className="font-semibold text-vert-700">Mot de passe défini le {dateHeure(c.motDePasseLe)}</span>
+                    ) : c.lienErreur ? (
+                      <span className="font-semibold text-brique-600">Lien magique non écrit dans Airtable : {c.lienErreur}</span>
                     ) : c.invitationLe ? (
-                      <span className="font-semibold text-accent-700">Invitation envoyée le {dateHeure(c.invitationLe)}</span>
+                      <span className="font-semibold text-accent-700">
+                        {data.envoi === "airtable" ? "Lien magique écrit dans Airtable le" : "Invitation envoyée le"} {dateHeure(c.invitationLe)}
+                      </span>
                     ) : (
                       <span className="font-semibold text-accent-700">Pas encore de mot de passe</span>
                     )}

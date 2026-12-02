@@ -15,6 +15,9 @@ import type { Employee } from "../shared/types.js";
 const INTERVALLE = 5 * 60_000;
 
 const adressesDe = (emp: Employee) => [emp.email, emp.email2].map((e) => e?.trim().toLowerCase() ?? "").filter(Boolean);
+/** Dernière erreur d'écriture du lien par adresse (affichée dans la page « Comptes »). */
+export const erreursLien = new Map<string, string>();
+
 const exclus = () => new Set([...config.tablette1, ...config.tablette2, ...config.admins]);
 
 /** Salarié(e)s actifs à inviter : un e-mail, ni mot de passe ni invitation sur aucune de leurs adresses (hors tablettes et admins). */
@@ -42,10 +45,12 @@ async function tour() {
       // Premier lien : écrit normalement ; renouvellement : remplacé sans relancer l'automatisation
       const r = await transmettreLien(adresses[0], false);
       if (!r) continue;
+      erreursLien.delete(adresses[0]);
       noterInvitation(r.email);
       console.log(`[invitation] Lien magique ${invite ? "renouvelé" : "écrit"} pour ${r.email}.`);
     } catch (e) {
       console.error(`[invitation] ${adresses[0]} :`, (e as Error).message);
+      erreursLien.set(adresses[0], (e as Error).message.slice(0, 300));
     }
   }
 }
