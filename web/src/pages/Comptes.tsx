@@ -116,7 +116,7 @@ export default function Comptes() {
         sousTitre="Qui a accès à ZESTO. Les mots de passe restent dans ZESTO, ils ne sont jamais écrits dans Airtable."
         icone={<KeyRound size={24} aria-hidden />}
         action={
-          data?.envoi && aInviter > 0 ? (
+          data?.envoi === "email" && aInviter > 0 ? (
             <Bouton icone={<Send size={16} />} onClick={() => setInviterTous(true)}>
               Inviter les salarié(e)s sans mot de passe
             </Bouton>
@@ -158,8 +158,8 @@ export default function Comptes() {
       {data?.envoi === "airtable" && (
         <div className="rounded-xl border border-creme-400 bg-white px-4 py-3 text-sm text-encre-moyen">
           Chaque fiche Salarié(e)s « Actif » sans mot de passe a son lien magique dans le champ « Lien magic Zesto » : écrit automatiquement (dans les
-          5 minutes, de 6 h à 21 h) et changé chaque jour par sécurité (valable 48 h). Votre automatisation Airtable l'envoie par e-mail. « Réinviter »
-          réécrit le lien pour relancer l'envoi.
+          5 minutes, de 6 h à 21 h) et changé chaque jour par sécurité (valable 48 h). L'envoi se fait depuis Airtable (case à cocher de votre
+          automatisation). Mot de passe oublié : « Nouveau lien » ici, puis renvoyez-le depuis Airtable, ou définissez un mot de passe.
         </div>
       )}
 
@@ -237,7 +237,7 @@ export default function Comptes() {
                   {/* Le compte local « admin » n'a pas d'adresse e-mail : pas d'invitation possible */}
                   {c.email.includes("@") && (
                     <Bouton variant="secondaire" taille="sm" icone={data.envoi ? <Mail size={16} /> : <Link2 size={16} />} onClick={() => ouvrir("lien", c)}>
-                      {data.envoi ? (c.invitationLe ? "Réinviter" : "Inviter") : "Lien"}
+                      {data.envoi === "airtable" ? "Nouveau lien" : data.envoi ? (c.invitationLe ? "Réinviter" : "Inviter") : "Lien"}
                     </Bouton>
                   )}
                   <Bouton variant="secondaire" taille="sm" icone={<LockKeyhole size={16} />} onClick={() => ouvrir("provisoire", c)}>
@@ -266,8 +266,9 @@ export default function Comptes() {
                 </>
               ) : data?.envoi === "airtable" ? (
                 <>
-                  Un lien magique est écrit dans la fiche Airtable de <b>{action.compte.nom}</b> (champ « Lien magic Zesto ») : votre automatisation l'envoie
-                  à l'adresse « E-mail » de la fiche. Le lien permet de choisir son mot de passe.
+                  Un nouveau lien magique est écrit dans la fiche Airtable de <b>{action.compte.nom}</b> (champ « Lien magic Zesto ») ; l'ancien reste
+                  valable jusqu'à son expiration. Envoyez-le ensuite depuis Airtable (case à cocher de votre automatisation). Le lien permet de choisir
+                  son mot de passe.
                 </>
               ) : (
                 <>
@@ -302,7 +303,7 @@ export default function Comptes() {
                       })
                     }
                   >
-                    {data.envoi === "airtable" ? "Écrire le lien magique dans Airtable" : "Envoyer l'invitation par e-mail"}
+                    {data.envoi === "airtable" ? "Écrire un nouveau lien dans Airtable" : "Envoyer l'invitation par e-mail"}
                   </Bouton>
                 )}
                 <Bouton

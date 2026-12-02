@@ -40,7 +40,7 @@ async function tour() {
     if (invite && parisToday(new Date(invite)) === parisToday()) continue;
     try {
       // Premier lien : écrit normalement ; renouvellement : remplacé sans relancer l'automatisation
-      const r = await transmettreLien(adresses[0], "invitation", false);
+      const r = await transmettreLien(adresses[0], false);
       if (!r) continue;
       noterInvitation(r.email);
       console.log(`[invitation] Lien magique ${invite ? "renouvelé" : "écrit"} pour ${r.email}.`);

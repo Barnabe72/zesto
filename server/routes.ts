@@ -7,7 +7,6 @@ import {
   changerMotDePasse,
   creerLienMotDePasse,
   definirDepuisLien,
-  demanderLien,
   DUREES_LIEN,
   modeEnvoi,
   transmettreLien,
@@ -44,7 +43,6 @@ const strip = ({ emails: _e, ...p }: PointageInterne): Pointage => p;
 api.get("/sante", (_req, res) => res.json({ ok: true, demarre: DEMARRAGE }));
 
 api.post("/auth/login", wrap(login));
-api.post("/auth/lien-mot-de-passe", wrap(demanderLien));
 api.post("/auth/mot-de-passe", wrap(definirDepuisLien));
 api.post("/auth/logout", logout);
 
@@ -317,7 +315,7 @@ api.post(
   wrap(async (req, res) => {
     const email = await compteAutorise(req.body?.email);
     if (req.body?.envoyer) {
-      const r = await transmettreLien(email, "invitation");
+      const r = await transmettreLien(email);
       if (r) {
         noterInvitation(r.email);
         return res.json({ envoye: true, via: r.via, email: r.email, ...infosCompte(r.email) });
@@ -338,7 +336,7 @@ api.post(
     for (const emp of await aInviter()) {
       const email = (emp.email ?? emp.email2)!.trim().toLowerCase();
       try {
-        const r = await transmettreLien(email, "invitation");
+        const r = await transmettreLien(email);
         if (!r) throw new Error("rien n'a pu être transmis");
         noterInvitation(r.email);
         envoyes.push({ email: r.email, invitationLe: infosCompte(r.email).invitationLe });

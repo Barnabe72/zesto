@@ -34,7 +34,7 @@ export default function MotDePasse() {
   const { rafraichir } = useSession();
   const [mdp, setMdp] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [erreur, setErreur] = useState<string | null>(token ? null : "Lien incomplet. Demandez un nouveau lien depuis l'écran de connexion.");
+  const [erreur, setErreur] = useState<string | null>(token ? null : "Lien incomplet : contactez votre administrateur pour en recevoir un nouveau.");
   const [envoi, setEnvoi] = useState(false);
   const valide = reglesMotDePasse(mdp).every((r) => r.ok) && mdp === confirmation;
 

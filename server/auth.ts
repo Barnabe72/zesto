@@ -1,5 +1,5 @@
 // Connexion ZESTO : e-mail + mot de passe.
-// - Mot de passe oublié : lien envoyé par e-mail (30 min, usage unique) pour définir le mot de passe.
+// - Pas de « mot de passe oublié » en libre-service : le salarié contacte son administrateur (page Comptes).
 // - Invitation par un administrateur (page Comptes) ou à la création d'une fiche : même lien, valable 30 jours.
 // - Sans SMTP, le lien est écrit dans le champ « Lien magic Zesto » et une automatisation Airtable l'envoie (Gmail).
 // - Changement depuis « Mon compte » (mot de passe actuel requis).
@@ -155,7 +155,7 @@ export async function login(req: Request, res: Response) {
   res.json({ ok: true });
 }
 
-// --- Premier accès / mot de passe oublié ---
+// --- Lien magique « Choisir mon mot de passe » (envoyé par un administrateur) ---
 const transport = config.smtp.host
   ? nodemailer.createTransport({
       host: config.smtp.host,
@@ -167,11 +167,10 @@ const transport = config.smtp.host
 
 /**
  * Crée un lien « Choisir mon mot de passe » (le « lien magique »), à usage unique.
- * Invitation : 30 jours par e-mail ; dans Airtable, lien changé chaque jour et valable 48 h (le lien de la veille marche encore le matin).
- * Mot de passe oublié : 30 minutes par e-mail, 2 heures via Airtable.
+ * 30 jours par e-mail ; dans Airtable, lien changé chaque jour et valable 48 h (le lien de la veille marche encore le matin).
  */
-export const DUREES_LIEN = { invitation: "30d", invitationAirtable: "48h", oubliEmail: "30m", oubliAirtable: "2h" } as const;
-export async function creerLienMotDePasse(email: string, duree: string = DUREES_LIEN.oubliEmail) {
+export const DUREES_LIEN = { invitation: "30d", invitationAirtable: "48h" } as const;
+export async function creerLienMotDePasse(email: string, duree: string = DUREES_LIEN.invitation) {
   const token = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(email)
@@ -194,43 +193,28 @@ function gabarit(paragraphes: string[], bouton: { texte: string; lien: string },
 }
 
 /**
- * Envoie le lien par e-mail. Renvoie false si aucun SMTP n'est configuré (le lien est alors écrit dans les logs).
- * `invitation` : premier accès proposé par un administrateur (lien 30 jours, message de bienvenue).
+ * Envoie le lien magique par e-mail (message de bienvenue). Renvoie false si aucun SMTP n'est configuré.
  */
-export async function envoyerLien(email: string, lien: string, invitation?: { prenom?: string }) {
+export async function envoyerLien(email: string, lien: string, prenom?: string) {
   if (!transport) {
     console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
     return false;
   }
-  if (invitation) {
-    const bonjour = invitation.prenom ? `Bonjour ${invitation.prenom},` : "Bonjour,";
-    await transport.sendMail({
-      from: config.smtp.from,
-      to: email,
-      subject: "Bienvenue sur ZESTO, votre portail salarié(e)s",
-      text: `${bonjour}\n\nVotre accès à ZESTO, le portail salarié(e)s de L'atelier du ferment, est prêt.\n\nPour commencer, choisissez votre mot de passe avec ce lien (valable 30 jours, utilisable une seule fois) :\n${lien}\n\nEnsuite, installez l'application sur votre téléphone : la page vous guide.\nPour vous connecter : votre adresse e-mail (${email}) et le mot de passe choisi.\n\nÀ bientôt sur ZESTO !`,
-      html: gabarit(
-        [
-          echapper(bonjour),
-          "Votre accès à <b>ZESTO</b>, le portail salarié(e)s de L'atelier du ferment, est prêt : pointage, planning, congés et communication interne.",
-          "Pour commencer, choisissez votre mot de passe. Ensuite, installez l'application sur votre téléphone : la page vous guide.",
-          `Pour vous connecter : votre adresse e-mail (<b>${echapper(email)}</b>) et le mot de passe choisi.`,
-        ],
-        { texte: "Choisir mon mot de passe", lien },
-        "Le lien est valable 30 jours et ne fonctionne qu'une fois. S'il a expiré, utilisez « Mot de passe oublié » sur la page de connexion.",
-      ),
-    });
-    return true;
-  }
+  const bonjour = prenom ? `Bonjour ${prenom},` : "Bonjour,";
   await transport.sendMail({
     from: config.smtp.from,
     to: email,
-    subject: "Votre mot de passe ZESTO",
-    text: `Bonjour,\n\nPour créer ou réinitialiser votre mot de passe ZESTO, ouvrez ce lien (valable 30 minutes, utilisable une seule fois) :\n${lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.`,
+    subject: "Votre accès à ZESTO, le portail de L'atelier du ferment",
+    text: `${bonjour}\n\nVoici votre lien pour créer (ou réinitialiser) votre mot de passe ZESTO, le portail salarié(e)s de L'atelier du ferment (valable 30 jours, utilisable une seule fois) :\n${lien}\n\nEnsuite, installez l'application sur votre téléphone : la page vous guide.\nPour vous connecter : votre adresse e-mail (${email}) et le mot de passe choisi.\n\nLien expiré ou mot de passe oublié : contactez votre administrateur.`,
     html: gabarit(
-      ["Pour créer ou réinitialiser votre mot de passe, cliquez sur le bouton ci-dessous. Le lien est valable 30 minutes et ne fonctionne qu'une fois."],
+      [
+        echapper(bonjour),
+        "Voici votre lien pour créer (ou réinitialiser) votre mot de passe <b>ZESTO</b>, le portail salarié(e)s de L'atelier du ferment : pointage, planning, congés et communication interne.",
+        "Ensuite, installez l'application sur votre téléphone : la page vous guide.",
+        `Pour vous connecter : votre adresse e-mail (<b>${echapper(email)}</b>) et le mot de passe choisi.`,
+      ],
       { texte: "Choisir mon mot de passe", lien },
-      "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.",
+      "Le lien ne fonctionne qu'une fois. Lien expiré ou mot de passe oublié : contactez votre administrateur.",
     ),
   });
   return true;
@@ -249,49 +233,22 @@ export function modeEnvoi(): "email" | "airtable" | null {
  * Le lien est créé pour l'adresse « E-mail » de la fiche (celle à qui l'automatisation écrit).
  * Renvoie l'adresse du compte concerné, ou null si rien n'a pu être transmis.
  */
-export async function transmettreLien(
-  email: string,
-  type: "invitation" | "oubli",
-  relancer = true,
-): Promise<{ via: "email" | "airtable"; email: string } | null> {
+export async function transmettreLien(email: string, relancer = true): Promise<{ via: "email" | "airtable"; email: string } | null> {
   const mode = modeEnvoi();
   if (mode === "email") {
     const user = await buildSessionUser(email);
-    const lien = await creerLienMotDePasse(email, type === "invitation" ? DUREES_LIEN.invitation : DUREES_LIEN.oubliEmail);
-    await envoyerLien(email, lien, type === "invitation" ? { prenom: user?.prenom } : undefined);
+    await envoyerLien(email, await creerLienMotDePasse(email, DUREES_LIEN.invitation), user?.prenom);
     return { via: "email", email };
   }
   if (mode === "airtable") {
     const emp = await repo.findEmployeeByEmail(email);
     if (!emp) return null;
     const compte = emp.email?.trim().toLowerCase() || email;
-    const lien = await creerLienMotDePasse(compte, type === "invitation" ? DUREES_LIEN.invitationAirtable : DUREES_LIEN.oubliAirtable);
+    const lien = await creerLienMotDePasse(compte, DUREES_LIEN.invitationAirtable);
     await repo.ecrireLienMagique(emp.id, lien, relancer);
     return { via: "airtable", email: compte };
   }
   return null;
-}
-
-export async function demanderLien(req: Request, res: Response) {
-  const email = normEmail(req.body?.email);
-  if (!emailValide(email)) return res.status(400).json({ error: "Adresse e-mail invalide" });
-  if (!limiter(`lien:${email}`, 5)) return res.status(429).json({ error: "Trop de demandes, réessayez dans quelques minutes." });
-
-  let devLink: string | undefined;
-  if (await buildSessionUser(email)) {
-    const envoye = await transmettreLien(email, "oubli").catch((e) => {
-      console.error("[mot de passe] Envoi du lien impossible :", (e as Error).message);
-      return null;
-    });
-    if (!envoye) {
-      const lien = await creerLienMotDePasse(email);
-      console.log(`[mot de passe] Lien pour ${email} : ${lien}`);
-      // Sur son ordinateur (hors production, sans envoi possible) : le lien s'affiche aussi à l'écran
-      if (!config.isProd) devLink = lien;
-    }
-  }
-  // Même réponse que l'e-mail soit connu ou non (on ne révèle pas qui est salarié).
-  res.json({ ok: true, devLink });
 }
 
 /** Vide le cache de session d'un compte (après une action d'administration). */
@@ -310,11 +267,11 @@ export async function definirDepuisLien(req: Request, res: Response) {
     exp = (payload.exp ?? 0) * 1000;
     emisLe = (payload.iat ?? 0) * 1000;
   } catch {
-    return res.status(400).json({ error: "Ce lien a expiré. Demandez-en un nouveau." });
+    return res.status(400).json({ error: "Ce lien a expiré : contactez votre administrateur pour en recevoir un nouveau." });
   }
   for (const [k, e] of liensUtilises) if (e < Date.now()) liensUtilises.delete(k);
   // Usage unique, même après un redémarrage : un lien émis avant le dernier changement de mot de passe ne sert plus
-  if (liensUtilises.has(jti) || emisLe < changeLe(email) - 1000) return res.status(400).json({ error: "Ce lien a déjà été utilisé. Demandez-en un nouveau." });
+  if (liensUtilises.has(jti) || emisLe < changeLe(email) - 1000) return res.status(400).json({ error: "Ce lien a déjà été utilisé : contactez votre administrateur pour en recevoir un nouveau." });
 
   const erreur = verifierRegle(req.body?.motDePasse);
   if (erreur) return res.status(400).json({ error: erreur });

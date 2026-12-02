@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff, KeyRound, LogIn, MailCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LogIn } from "lucide-react";
 import { api, DEMO, fichier } from "../api";
 import { useSession } from "../session";
 import { Bouton, Erreur } from "../components/ui";
@@ -131,69 +131,22 @@ function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }
   );
 }
 
-function DemandeLien({ emailInitial, onRetour }: { emailInitial: string; onRetour: () => void }) {
-  const [email, setEmail] = useState(emailInitial);
-  const [envoye, setEnvoye] = useState(false);
-  const [devLink, setDevLink] = useState<string | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [envoi, setEnvoi] = useState(false);
-
-  async function envoyer(e: React.FormEvent) {
-    e.preventDefault();
-    setEnvoi(true);
-    setErreur(null);
-    try {
-      const r = await api<{ ok: boolean; devLink?: string }>("/auth/lien-mot-de-passe", { json: { email } });
-      setDevLink(r.devLink ?? null);
-      setEnvoye(true);
-    } catch (err) {
-      setErreur((err as Error).message);
-    } finally {
-      setEnvoi(false);
-    }
-  }
-
-  if (envoye)
-    return (
-      <div className="text-center">
-        <MailCheck className="mx-auto h-10 w-10 text-accent-600" aria-hidden />
-        <h2 className="mt-3 text-xl font-semibold">Vérifiez vos e-mails</h2>
-        <p className="mt-2 text-sm text-encre-douce">
-          Si <strong>{email}</strong> a accès à ZESTO, un lien pour choisir votre mot de passe vient d'y être envoyé. Il est valable 30 minutes.
-        </p>
-        {devLink && (
-          <a href={devLink} className="mt-4 block rounded-xl bg-creme-100 px-3 py-2 text-sm font-medium text-accent-700 underline">
-            Mode test : ouvrir le lien
-          </a>
-        )}
-        <button onClick={onRetour} className="mt-5 text-sm text-encre-douce underline">
-          Retour à la connexion
-        </button>
-      </div>
-    );
-
+/** Pas de libre-service : le lien « Choisir mon mot de passe » est envoyé par un administrateur. */
+function AideAcces({ onRetour }: { onRetour: () => void }) {
   return (
-    <form onSubmit={envoyer} className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Choisir mon mot de passe</h2>
-        <p className="mt-1 text-sm text-encre-douce">
-          Première connexion ou mot de passe oublié : saisissez votre adresse, vous recevrez un lien pour définir votre mot de passe.
-        </p>
-      </div>
-      <div>
-        <label htmlFor="email-lien" className="etiquette-champ">
-          Adresse e-mail
-        </label>
-        <input id="email-lien" type="email" required autoComplete="username" inputMode="email" className="champ" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </div>
-      {erreur && <Erreur texte={erreur} />}
-      <Bouton type="submit" className="w-full" chargement={envoi} icone={<KeyRound className="h-4 w-4" />}>
-        Recevoir le lien
-      </Bouton>
-      <button type="button" onClick={onRetour} className="block w-full text-center text-sm text-encre-douce underline-offset-2 hover:underline">
+    <div className="text-center">
+      <KeyRound className="mx-auto h-10 w-10 text-accent-600" aria-hidden />
+      <h2 className="mt-3 text-xl font-semibold">Contactez votre administrateur</h2>
+      <p className="mt-2 text-sm text-encre-douce">
+        <strong>Première connexion :</strong> utilisez le lien « Choisir mon mot de passe » reçu par e-mail.
+      </p>
+      <p className="mt-2 text-sm text-encre-douce">
+        <strong>Mot de passe oublié ou lien expiré :</strong> contactez votre administrateur, il vous enverra un nouveau lien.
+      </p>
+      <button onClick={onRetour} className="mt-5 text-sm text-encre-douce underline">
         Retour à la connexion
       </button>
-    </form>
+    </div>
   );
 }
 
@@ -208,8 +161,7 @@ export function EnTeteMarque({ sousTitre = "Portail salarié(e)s de L'atelier du
 }
 
 export default function Connexion() {
-  const [mode, setMode] = useState<"connexion" | "lien">("connexion");
-  const [emailLien, setEmailLien] = useState("");
+  const [mode, setMode] = useState<"connexion" | "aide">("connexion");
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
@@ -218,14 +170,9 @@ export default function Connexion() {
           {DEMO ? (
             <ChoixDemo />
           ) : mode === "connexion" ? (
-            <FormulaireConnexion
-              onOublie={(email) => {
-                setEmailLien(email);
-                setMode("lien");
-              }}
-            />
+            <FormulaireConnexion onOublie={() => setMode("aide")} />
           ) : (
-            <DemandeLien emailInitial={emailLien} onRetour={() => setMode("connexion")} />
+            <AideAcces onRetour={() => setMode("connexion")} />
           )}
         </div>
       </div>
