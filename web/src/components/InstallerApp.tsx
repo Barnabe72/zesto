@@ -32,6 +32,8 @@ function Etape({ n, children }: { n: number; children: ReactNode }) {
 export function InstallerApp() {
   const { etat, installer } = useInstallation();
   const [installee, setInstallee] = useState(false);
+  // Marche à suivre affichée au clic sur le bouton quand le navigateur ne propose pas l'installation directe
+  const [guide, setGuide] = useState(false);
   const mdpOk = new URLSearchParams(location.search).get("mdp") === "ok";
 
   useEffect(() => {
@@ -71,20 +73,34 @@ export function InstallerApp() {
               <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-accent-50 text-accent-600">
                 {android || ios ? <Smartphone size={22} aria-hidden /> : <MonitorDown size={22} aria-hidden />}
               </span>
-              <h2 className="m-0 text-lg font-bold">Installez l'application</h2>
+              <h2 className="m-0 text-lg font-bold">Téléchargez l'application</h2>
             </div>
             <p className="mb-5 mt-3 text-sm leading-relaxed text-encre-moyen">
               ZESTO s'utilise uniquement depuis l'application installée sur votre téléphone, votre tablette ou votre ordinateur. Elle s'ouvre
               comme une vraie app et reçoit les rappels de pointage et les réponses à vos demandes de congés.
             </p>
 
-            {etat === "possible" && (
-              <Bouton taille="lg" className="w-full" icone={<Download size={18} />} onClick={async () => setInstallee(await installer())}>
-                Installer ZESTO
-              </Bouton>
+            {/* Bouton toujours présent (téléphone et ordinateur) : installation directe si le navigateur la propose,
+                sinon il affiche la marche à suivre adaptée à l'appareil. */}
+            <Bouton
+              taille="lg"
+              className="w-full"
+              icone={<Download size={18} />}
+              onClick={async () => {
+                if (etat === "possible") setInstallee(await installer());
+                else setGuide(true);
+              }}
+            >
+              Télécharger l'application
+            </Bouton>
+
+            {guide && etat !== "possible" && (
+              <p className="mb-3 mt-5 text-sm font-semibold text-nuit">
+                {ios ? "Sur iPhone et iPad, l'installation se fait depuis Safari :" : "Votre navigateur ne propose pas l'installation directe, voici comment faire :"}
+              </p>
             )}
 
-            {etat !== "possible" && ios && (
+            {guide && etat !== "possible" && ios && (
               <ol className="m-0 flex list-none flex-col gap-3 rounded-xl bg-creme p-4 text-sm">
                 <Etape n={1}>
                   Touchez <Share className="inline h-4 w-4 align-text-bottom" aria-label="Partager" /> <b>Partager</b>, en bas de Safari (ou en haut sur iPad).
@@ -96,7 +112,7 @@ export function InstallerApp() {
               </ol>
             )}
 
-            {etat !== "possible" && !ios && android && (
+            {guide && etat !== "possible" && !ios && android && (
               <ol className="m-0 flex list-none flex-col gap-3 rounded-xl bg-creme p-4 text-sm">
                 <Etape n={1}>
                   Ouvrez cette page dans <b>Chrome</b>, puis touchez le menu <MoreVertical className="inline h-4 w-4 align-text-bottom" aria-label="menu" /> en haut à droite.
@@ -108,7 +124,7 @@ export function InstallerApp() {
               </ol>
             )}
 
-            {etat !== "possible" && !ios && !android && (
+            {guide && etat !== "possible" && !ios && !android && (
               <ol className="m-0 flex list-none flex-col gap-3 rounded-xl bg-creme p-4 text-sm">
                 {estFirefox() && (
                   <li className="rounded-lg bg-soleil-50 px-3 py-2 text-soleil-600">
