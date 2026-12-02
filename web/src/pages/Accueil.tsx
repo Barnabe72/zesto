@@ -145,9 +145,9 @@ function TableauDeBord() {
 
 function PointeuseTablette() {
   const { data, erreur, chargement, recharger, setData } = useDonnees(() => api<Pointage[]>("/pointeuse/tablette"));
-  // Rafraîchissement automatique (toutes les 30 s et au retour sur l'onglet)
+  // Rafraîchissement automatique (toutes les minutes et au retour sur l'onglet)
   useEffect(() => {
-    const t = setInterval(recharger, 30_000);
+    const t = setInterval(recharger, 60_000);
     const f = () => document.visibilityState === "visible" && recharger();
     document.addEventListener("visibilitychange", f);
     return () => {

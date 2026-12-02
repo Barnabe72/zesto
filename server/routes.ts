@@ -24,6 +24,8 @@ import { calculerHeures, weekKey } from "../shared/calculs.js";
 import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
 
+const DEMARRAGE = new Date().toISOString();
+
 export const api = Router();
 
 const wrap =
@@ -35,6 +37,9 @@ const norm = (s: string | null | undefined) => (s ?? "").trim().toLocaleLowerCas
 const strip = ({ emails: _e, ...p }: PointageInterne): Pointage => p;
 
 // --- Authentification ---
+// Adresse de contrôle pour la surveillance (UptimeRobot, Infomaniak…) : ne lit pas Airtable, ne révèle rien
+api.get("/sante", (_req, res) => res.json({ ok: true, demarre: DEMARRAGE }));
+
 api.post("/auth/login", wrap(login));
 api.post("/auth/lien-mot-de-passe", wrap(demanderLien));
 api.post("/auth/mot-de-passe", wrap(definirDepuisLien));

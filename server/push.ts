@@ -108,7 +108,14 @@ function parisHHMM(now = new Date()) {
 }
 const frDate = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
 
+// Vérifications toutes les 10 minutes, de 6 h à 21 h (heure de Paris), et seulement si quelqu'un
+// a activé les notifications : chaque vérification coûte des appels à l'API Airtable.
+const HEURE_DEBUT = "06:00";
+const HEURE_FIN = "21:00";
+
 async function tick() {
+  const hhmmNow = parisHHMM();
+  if (hhmmNow < HEURE_DEBUT || hhmmNow > HEURE_FIN) return;
   const now = new Date().toISOString();
   const state: State = readJson(STATE_FILE, {
     lastCongeCheck: now,
@@ -116,6 +123,11 @@ async function tick() {
     rappelArrivee: "",
     rappelSortie: "",
   });
+  if (subs.length === 0) {
+    // Personne à prévenir : on avance juste les repères, sans interroger Airtable
+    writeJson(STATE_FILE, { ...state, lastCongeCheck: now, lastComCheck: now });
+    return;
+  }
   const today = parisToday();
   const hhmm = parisHHMM();
 
@@ -162,5 +174,5 @@ async function tick() {
 
 export function startScheduler() {
   setTimeout(tick, 10_000);
-  setInterval(tick, 5 * 60_000);
+  setInterval(tick, 10 * 60_000);
 }

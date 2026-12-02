@@ -9,7 +9,8 @@ ZESTO : portail salarié(e)s de L'atelier du ferment (PWA). **Reproduction à l'
 - Données : Airtable aujourd'hui (`server/data/airtable.ts`), Supabase prévu. Tout passe par `server/data/repository.ts`.
 - Jeu de test : `DATA_PROVIDER=mock` (`server/data/mock.ts`). Démo publique : `npm run build:demo` (API simulée dans le navigateur).
 - Vraies données sans risque : `LECTURE_SEULE=1` (toute écriture Airtable est refusée).
-- Déploiement : Docker + Caddy (HTTPS auto), `installer.sh`.
+- Déploiement : Infomaniak Hébergement Web + Node.js (`docs/deploiement-infomaniak.md`, `npm run configurer`) ; alternative VPS : Docker + Caddy, `installer.sh`.
+- Production : serveur compilé (`npm run build` → `build/`, lancé par `npm start` = `node build/server/index.js`). Contrôle : `/api/sante`.
 
 ## Connexion
 E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`, empreintes scrypt dans `data/credentials.json`). Premier accès et oubli : lien par e-mail (30 min, usage unique). Accès accordé si la fiche Salarié(e)s est « Actif » (E-mail ou E-mail 2) ou si l'adresse est un compte tablette. Un changement de mot de passe déconnecte les autres appareils.
@@ -38,4 +39,4 @@ E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`, empreintes scr
 - `direction` : service Direction → envoi de notifications manuelles.
 
 ## Vérifier
-`npm run typecheck && npm run build`, puis `DATA_PROVIDER=mock npm run dev`. Connexion Airtable : `npm run check:airtable` (lecture seule).
+`npm test` (calculs), `npm run typecheck && npm run build`, puis `DATA_PROVIDER=mock npm run dev`. Connexion Airtable : `npm run check:airtable` (lecture seule).

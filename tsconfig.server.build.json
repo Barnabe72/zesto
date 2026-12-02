@@ -1,0 +1,12 @@
+{
+  // Compilation du serveur pour la production : build/server/*.js et build/shared/*.js, lancés avec node
+  "extends": "./tsconfig.server.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "build",
+    "rootDir": ".",
+    "sourceMap": true
+  },
+  "include": ["server", "shared"],
+  "exclude": ["**/*.test.ts"]
+}

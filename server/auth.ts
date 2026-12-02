@@ -81,7 +81,8 @@ export async function motDePasseParDefaut(email: string) {
 const userCache = new Map<string, { at: number; user: SessionUser | null }>();
 async function cachedUser(email: string) {
   const hit = userCache.get(email);
-  if (hit && Date.now() - hit.at < 60_000) return hit.user;
+  // 10 minutes : un compte retiré ou un mot de passe changé vide ce cache immédiatement (oublierSession)
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.user;
   const user = await buildSessionUser(email);
   userCache.set(email, { at: Date.now(), user });
   return user;

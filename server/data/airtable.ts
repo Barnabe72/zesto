@@ -121,6 +121,10 @@ const emailsOf = (v: unknown) =>
 
 
 
+// Cache des pointages du jour (vidé à chaque arrivée, pause ou sortie)
+const CACHE_POINTAGES_MS = 60_000;
+const pointagesDuJour = new Map<string, { at: number; data: (Pointage & { emails: string[] })[] }>();
+
 function toRecap(r: { id: string; fields: Record<string, unknown> }): RecapSemaine {
   const f = r.fields;
   return {
@@ -172,11 +176,17 @@ export const airtableRepository: Repository = {
   },
 
   async listPointagesForDay(date) {
+    // Lecture partagée (tablette 1, tablette 2, rappels) gardée 1 minute pour économiser les appels Airtable
+    const enCache = pointagesDuJour.get(date);
+    if (enCache && Date.now() - enCache.at < CACHE_POINTAGES_MS) return enCache.data;
     const [records, names] = await Promise.all([
       selectAll(RH(), T.pointeuse, { filterByFormula: dayFormula(date) }),
       employeeNames(),
     ]);
-    return records.map((r) => ({ ...toPointage(r, names), emails: emailsOf(r.fields["E-mail"]) }));
+    const data = records.map((r) => ({ ...toPointage(r, names), emails: emailsOf(r.fields["E-mail"]) }));
+    pointagesDuJour.clear();
+    pointagesDuJour.set(date, { at: Date.now(), data });
+    return data;
   },
 
   async listMyPointagesForDay(email, date) {
@@ -207,12 +217,15 @@ export const airtableRepository: Repository = {
   },
 
   async setArrivee(id, iso) {
+    pointagesDuJour.clear();
     return toPointage(await update(RH(), T.pointeuse, id, { "Arrivé": iso }), await employeeNames());
   },
   async setSortie(id, iso) {
+    pointagesDuJour.clear();
     return toPointage(await update(RH(), T.pointeuse, id, { Sortie: iso }), await employeeNames());
   },
   async setPause(id, pause, commentaire) {
+    pointagesDuJour.clear();
     const r = await update(RH(), T.pointeuse, id, { Pause: pause, "Commentaire salarié(e)": commentaire });
     return toPointage(r, await employeeNames());
   },

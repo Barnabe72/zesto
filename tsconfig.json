@@ -23,5 +23,8 @@
   "include": [
     "web",
     "shared"
+  ],
+  "exclude": [
+    "shared/**/*.test.ts"
   ]
 }
