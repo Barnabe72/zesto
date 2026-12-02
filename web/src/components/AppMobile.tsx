@@ -6,6 +6,7 @@ import { Bouton, useToast } from "./ui";
 import { activerPush, estInstallee, pushSupporte, useInstallation } from "../pwa";
 import { useSession } from "../session";
 import { api, DEMO } from "../api";
+import { NOTIFS_OBLIGATOIRES } from "./NotificationsObligatoires";
 
 const CLE_MASQUE = "portail-encart-app-masque";
 
@@ -24,7 +25,8 @@ export function EncartApp({ toujours = false }: { toujours?: boolean }) {
   });
 
   const peutInstaller = etat === "possible" || etat === "ios";
-  const peutNotifier = !me?.push && (pushSupporte() || (etat === "ios" && !estInstallee()));
+  // Les notifications sont imposées par un écran dédié dans l'app installée : l'encart ne les propose plus
+  const peutNotifier = !NOTIFS_OBLIGATOIRES && !me?.push && (pushSupporte() || (etat === "ios" && !estInstallee()));
   if (DEMO || masque || (!peutInstaller && !peutNotifier)) return null;
 
   async function notifications() {

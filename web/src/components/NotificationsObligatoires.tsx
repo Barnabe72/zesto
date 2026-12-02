@@ -22,6 +22,16 @@ type Etat = "verification" | "ok" | "demander" | "refuse";
 
 const estAndroid = () => /android/i.test(navigator.userAgent);
 
+/** Abandonne une promesse trop longue (service worker pas encore prêt…) au lieu de bloquer l'écran. */
+const avecDelai = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("délai dépassé")), ms))]);
+
+/** Vrai si cet appareil a déjà son abonnement aux notifications. */
+async function abonneSurCetAppareil() {
+  const reg = await avecDelai(navigator.serviceWorker.ready, 4000);
+  return !!(await reg.pushManager.getSubscription());
+}
+
 export function NotificationsObligatoires({
   children,
 }: {
@@ -39,10 +49,10 @@ export function NotificationsObligatoires({
     const permission = Notification.permission;
     if (permission === "denied") return setEtat("refuse");
     if (permission === "default") return setEtat("demander");
-    // Déjà autorisé : on s'assure que le serveur a bien l'abonnement de cet appareil (sans rien demander)
+    // Déjà autorisé : on s'assure que cet appareil est abonné et que le serveur le sait (sans rien demander)
     try {
-      if (!me?.push) {
-        await activerPush();
+      if (!me?.push || !(await abonneSurCetAppareil())) {
+        await avecDelai(activerPush(), 8000);
         await rafraichir();
       }
     } catch {
@@ -59,7 +69,7 @@ export function NotificationsObligatoires({
     setEnvoi(true);
     setErreur(null);
     try {
-      const r = await activerPush();
+      const r = await avecDelai(activerPush(), 20000);
       if (r === "ok") {
         await api("/push/test", { json: {} }).catch(() => undefined);
         await rafraichir();

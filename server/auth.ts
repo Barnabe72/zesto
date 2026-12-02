@@ -254,34 +254,54 @@ export async function transmettreLien(email: string, relancer = true): Promise<{
 /** Vide le cache de session d'un compte (après une action d'administration). */
 export const oublierSession = (email: string) => userCache.delete(normEmail(email));
 
-/** Définit le mot de passe à partir du lien reçu par e-mail, puis connecte le salarié. */
-export async function definirDepuisLien(req: Request, res: Response) {
+const MSG_NOUVEAU_LIEN = "contactez votre administrateur pour en recevoir un nouveau.";
+
+/** Vérifie un lien magique sans le consommer : adresse du compte, ou message d'erreur prêt à afficher. */
+async function lireLien(token: string): Promise<{ email: string; jti: string; exp: number } | { status: number; error: string }> {
   let email: string;
   let jti: string;
   let exp: number;
   let emisLe: number;
   try {
-    const { payload } = await jwtVerify(String(req.body?.token ?? ""), key, { audience: "mot-de-passe" });
+    const { payload } = await jwtVerify(token, key, { audience: "mot-de-passe" });
     email = String(payload.sub);
     jti = String(payload.jti);
     exp = (payload.exp ?? 0) * 1000;
     emisLe = (payload.iat ?? 0) * 1000;
   } catch {
-    return res.status(400).json({ error: "Ce lien a expiré : contactez votre administrateur pour en recevoir un nouveau." });
+    return { status: 400, error: `Ce lien a expiré : ${MSG_NOUVEAU_LIEN}` };
   }
   for (const [k, e] of liensUtilises) if (e < Date.now()) liensUtilises.delete(k);
   // Usage unique, même après un redémarrage : un lien émis avant le dernier changement de mot de passe ne sert plus
-  if (liensUtilises.has(jti) || emisLe < changeLe(email) - 1000) return res.status(400).json({ error: "Ce lien a déjà été utilisé : contactez votre administrateur pour en recevoir un nouveau." });
+  if (liensUtilises.has(jti) || emisLe < changeLe(email) - 1000) {
+    return aUnMotDePasse(email)
+      ? { status: 409, error: "Votre mot de passe est déjà choisi : connectez-vous avec votre adresse e-mail et ce mot de passe." }
+      : { status: 400, error: `Ce lien a déjà été utilisé : ${MSG_NOUVEAU_LIEN}` };
+  }
+  if (!(await buildSessionUser(email))) return { status: 403, error: "Ce compte n'a plus accès à ZESTO." };
+  return { email, jti, exp };
+}
 
+/** Vérification à l'ouverture de la page : on prévient tout de suite si le lien ne marche plus, et on affiche le compte. */
+export async function verifierLien(req: Request, res: Response) {
+  const r = await lireLien(String(req.body?.token ?? ""));
+  if ("error" in r) return res.status(r.status).json({ error: r.error });
+  const user = await buildSessionUser(r.email);
+  res.json({ email: r.email, prenom: user?.prenom || null });
+}
+
+/** Définit le mot de passe à partir du lien reçu par e-mail, puis connecte le salarié. */
+export async function definirDepuisLien(req: Request, res: Response) {
+  const r = await lireLien(String(req.body?.token ?? ""));
+  if ("error" in r) return res.status(r.status).json({ error: r.error });
   const erreur = verifierRegle(req.body?.motDePasse);
   if (erreur) return res.status(400).json({ error: erreur });
-  if (!(await buildSessionUser(email))) return res.status(403).json({ error: "Ce compte n'a plus accès à ZESTO." });
 
-  liensUtilises.set(jti, exp);
-  await definirMotDePasse(email, req.body.motDePasse);
-  userCache.delete(email);
-  await ouvrirSession(res, email);
-  res.json({ ok: true });
+  liensUtilises.set(r.jti, r.exp);
+  await definirMotDePasse(r.email, req.body.motDePasse);
+  userCache.delete(r.email);
+  await ouvrirSession(res, r.email);
+  res.json({ ok: true, email: r.email });
 }
 
 /** Changement depuis « Mon compte » : l'appareil courant reste connecté, les autres sont déconnectés. */

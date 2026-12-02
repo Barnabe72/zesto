@@ -35,6 +35,23 @@ function ChoixDemo() {
   );
 }
 
+// Dernière adresse utilisée sur cet appareil : pré-remplie à la connexion (après le lien magique ou une déconnexion)
+const CLE_EMAIL = "zesto-email";
+export function memoriserEmail(email: string) {
+  try {
+    localStorage.setItem(CLE_EMAIL, email.trim().toLowerCase());
+  } catch {
+    // Stockage indisponible (navigation privée) : rien de grave
+  }
+}
+export function emailMemorise() {
+  try {
+    return localStorage.getItem(CLE_EMAIL) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 /** Champ mot de passe avec bouton afficher / masquer. */
 export function ChampMotDePasse({
   id,
@@ -80,7 +97,7 @@ export function ChampMotDePasse({
 
 function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }) {
   const { rafraichir } = useSession();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(emailMemorise);
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -90,7 +107,8 @@ function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }
     setEnvoi(true);
     setErreur(null);
     try {
-      await api("/auth/login", { json: { email, motDePasse } });
+      await api("/auth/login", { json: { email: email.trim(), motDePasse } });
+      if (email.includes("@")) memoriserEmail(email);
       await rafraichir();
     } catch (err) {
       setErreur((err as Error).message);
@@ -114,7 +132,7 @@ function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }
           autoComplete="username"
           inputMode="email"
           className="champ"
-          placeholder="prenom@latelierduferment.fr"
+          placeholder="votre adresse e-mail"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />

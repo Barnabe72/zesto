@@ -10,6 +10,7 @@ import {
   DUREES_LIEN,
   modeEnvoi,
   transmettreLien,
+  verifierLien,
   login,
   logout,
   motDePasseParDefaut,
@@ -44,6 +45,7 @@ api.get("/sante", (_req, res) => res.json({ ok: true, demarre: DEMARRAGE }));
 
 api.post("/auth/login", wrap(login));
 api.post("/auth/mot-de-passe", wrap(definirDepuisLien));
+api.post("/auth/lien/verifier", wrap(verifierLien));
 api.post("/auth/logout", logout);
 
 api.use(requireUser);

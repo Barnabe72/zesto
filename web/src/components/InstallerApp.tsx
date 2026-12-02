@@ -8,6 +8,7 @@ import { CheckCircle2, Download, MonitorDown, MoreVertical, PlusSquare, Share, S
 import { DEMO, fichier } from "../api";
 import { estInstallee, estIOS, useInstallation } from "../pwa";
 import { Bouton } from "./ui";
+import { emailMemorise } from "../pages/Connexion";
 
 /** Règle active : version en ligne (pas en développement ni dans la démo), sauf VITE_PWA_OBLIGATOIRE=0. */
 export const PWA_OBLIGATOIRE = import.meta.env.PROD && !DEMO && import.meta.env.VITE_PWA_OBLIGATOIRE !== "0";
@@ -19,6 +20,15 @@ export function doitInstaller(chemin: string) {
 
 const estAndroid = () => /android/i.test(navigator.userAgent);
 const estFirefox = () => /firefox|fxios/i.test(navigator.userAgent);
+/** Navigateur intégré d'une autre app (Gmail, Outlook, Facebook, Instagram, WhatsApp…) : il ne sait pas installer. */
+const estNavigateurIntegre = () => {
+  const ua = navigator.userAgent;
+  if (/FBAN|FBAV|Instagram|Line\/|LinkedInApp|Snapchat|GSA\/|Outlook|WhatsApp/i.test(ua)) return true;
+  // iPhone : seul Safari (et Chrome/Edge récents) installent ; une vue web d'app n'a pas « Safari » dans son identifiant
+  if (estIOS() && !/Safari\//.test(ua)) return true;
+  // Android : vue web intégrée (« ; wv) »)
+  return /Android/i.test(ua) && /; wv\)/.test(ua);
+};
 
 function Etape({ n, children }: { n: number; children: ReactNode }) {
   return (
@@ -55,7 +65,17 @@ export function InstallerApp() {
         {mdpOk && (
           <div className="mb-5 flex items-start gap-2 rounded-xl bg-vert-50 px-4 py-3 text-sm text-vert-700">
             <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
-            Mot de passe enregistré. Installez l'application, puis connectez-vous avec votre e-mail et ce mot de passe.
+            <span>
+              Mot de passe enregistré. Installez l'application, puis connectez-vous avec
+              {emailMemorise() ? (
+                <>
+                  {" "}
+                  <b>{emailMemorise()}</b> et ce mot de passe.
+                </>
+              ) : (
+                " votre adresse e-mail et ce mot de passe."
+              )}
+            </span>
           </div>
         )}
 
@@ -79,6 +99,14 @@ export function InstallerApp() {
               ZESTO s'utilise uniquement depuis l'application installée sur votre téléphone, votre tablette ou votre ordinateur. Elle s'ouvre
               comme une vraie app et reçoit les rappels de pointage et les réponses à vos demandes de congés.
             </p>
+
+            {estNavigateurIntegre() && (
+              <div className="mb-4 rounded-xl bg-soleil-50 px-4 py-3 text-sm text-soleil-600">
+                Cette page est ouverte dans une autre application (Gmail, Outlook…), qui ne permet pas d'installer ZESTO. Ouvrez-la dans{" "}
+                <b>{ios ? "Safari" : "Chrome"}</b> : menu <b>⋯</b> ou <b>⋮</b>, puis <b>« Ouvrir dans {ios ? "Safari" : "Chrome"} »</b> (ou
+                « Ouvrir dans le navigateur »).
+              </div>
+            )}
 
             {/* Bouton toujours présent (téléphone et ordinateur) : installation directe si le navigateur la propose,
                 sinon il affiche la marche à suivre adaptée à l'appareil. */}
