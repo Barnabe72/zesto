@@ -1,7 +1,7 @@
 // Lien magique automatique dans Airtable : pour chaque fiche Salarié(e)s « Actif » avec un e-mail et sans mot de passe
 // ZESTO, le lien « Choisir mon mot de passe » est écrit dans le champ « Lien magic Zesto » (toutes les 5 minutes,
 // de 6 h à 21 h). L'automatisation Airtable (Gmail) décide ensuite quand l'envoyer.
-// Sécurité : le lien est changé une fois par jour (valable 48 h), sans relancer l'automatisation, tant que la
+// Sécurité : le lien est changé une fois par jour (valable 24 h), sans relancer l'automatisation, tant que la
 // personne n'a pas choisi son mot de passe. Un lien qui traîne dans Airtable ne sert donc pas longtemps.
 // Avec un SMTP configuré, rien n'est fait ici : les invitations partent depuis la page « Comptes ».
 

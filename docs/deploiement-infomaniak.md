@@ -65,7 +65,7 @@ En SSH dans le dossier du site : `git pull`, puis **Redémarrer** dans le Manage
 Tant qu'aucun SMTP n'est configuré, ZESTO écrit le lien « Choisir mon mot de passe » dans le champ **Lien magic Zesto** de la fiche Salarié(e)s (base RH), et une automatisation Airtable l'envoie avec Gmail (compte admin@latelierduferment.com déjà connecté à Airtable).
 - Automatisation : déclencheur **« Lorsqu'une entrée correspond aux conditions »**, table Salarié(e)s, conditions **case « Envoyé l'invitation » cochée** et **Lien magic Zesto n'est pas vide** ; action **Gmail → Envoyer un e-mail** à {E-mail} avec {Lien magic Zesto} ; puis décocher la case. L'envoi est donc décidé à la main dans Airtable.
 - Mot de passe oublié : pas de libre-service. Le salarié contacte l'administrateur, qui fait « Nouveau lien » dans la page Comptes puis renvoie depuis Airtable (ou définit un mot de passe provisoire).
-- Chaque fiche « Actif » avec un e-mail et sans mot de passe ZESTO (hors tablettes) : lien rempli automatiquement dans les 5 minutes (6 h - 21 h), puis **changé chaque jour** (valable 48 h) sans relancer l'automatisation.
+- Chaque fiche « Actif » avec un e-mail et sans mot de passe ZESTO (hors tablettes) : lien rempli automatiquement dans les 5 minutes (6 h - 21 h), puis **changé chaque jour** (valable 24 h) sans relancer l'automatisation.
 - Le déclencheur doit être « correspond aux conditions » (et pas « mise à jour de l'entrée »), sinon le changement quotidien renverrait un mail chaque jour.
 - Nécessite l'écriture Airtable activée (LECTURE_SEULE=0). Pour couper : `LIEN_MAGIQUE_AIRTABLE=0` dans `.env`.
 

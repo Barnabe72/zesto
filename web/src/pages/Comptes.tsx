@@ -158,7 +158,7 @@ export default function Comptes() {
       {data?.envoi === "airtable" && (
         <div className="rounded-xl border border-creme-400 bg-white px-4 py-3 text-sm text-encre-moyen">
           Chaque fiche Salarié(e)s « Actif » sans mot de passe a son lien magique dans le champ « Lien magic Zesto » : écrit automatiquement (dans les
-          5 minutes, de 6 h à 21 h) et changé chaque jour par sécurité (valable 48 h). L'envoi se fait depuis Airtable (case à cocher de votre
+          5 minutes, de 6 h à 21 h) et changé chaque jour par sécurité (valable 24 h). L'envoi se fait depuis Airtable (case à cocher de votre
           automatisation). Mot de passe oublié : « Nouveau lien » ici, puis renvoyez-le depuis Airtable, ou définissez un mot de passe.
         </div>
       )}
@@ -275,7 +275,7 @@ export default function Comptes() {
                   Lien pour <b>{action.compte.nom}</b> ({action.compte.email}) : il permet de choisir son mot de passe.
                 </>
               )}{" "}
-              {data?.envoi === "airtable" ? "Lien valable 48 h (changé chaque jour), utilisable une seule fois." : "Lien valable 30 jours, utilisable une seule fois."}
+              {data?.envoi === "airtable" ? "Lien valable 24 h (changé chaque jour), utilisable une seule fois." : "Lien valable 30 jours, utilisable une seule fois."}
             </p>
             {lien ? (
               <div className="space-y-2">
@@ -360,7 +360,7 @@ export default function Comptes() {
         <div className="space-y-3 text-sm">
           <p className="m-0">
             Chaque salarié(e) actif qui n'a pas encore de mot de passe et n'a jamais été invité(e) reçoit un lien magique pour choisir son mot de passe
-            ({data?.envoi === "airtable" ? "valable 48 h" : "valable 30 jours"}){data?.envoi === "airtable" ? " : il est écrit dans sa fiche Airtable et votre automatisation l'envoie par e-mail" : " par e-mail"}.
+            ({data?.envoi === "airtable" ? "valable 24 h" : "valable 30 jours"}){data?.envoi === "airtable" ? " : il est écrit dans sa fiche Airtable et votre automatisation l'envoie par e-mail" : " par e-mail"}.
             Une seule adresse par fiche Salarié(e)s.
           </p>
           <p className="m-0 text-encre-douce">Environ {aInviter} personne{aInviter > 1 ? "s" : ""}. Les tablettes et le compte admin ne sont pas concernés.</p>

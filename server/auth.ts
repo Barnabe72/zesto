@@ -167,9 +167,9 @@ const transport = config.smtp.host
 
 /**
  * Crée un lien « Choisir mon mot de passe » (le « lien magique »), à usage unique.
- * 30 jours par e-mail ; dans Airtable, lien changé chaque jour et valable 48 h (le lien de la veille marche encore le matin).
+ * 30 jours par e-mail ; dans Airtable, lien changé chaque jour et valable 24 h.
  */
-export const DUREES_LIEN = { invitation: "30d", invitationAirtable: "48h" } as const;
+export const DUREES_LIEN = { invitation: "30d", invitationAirtable: "24h" } as const;
 export async function creerLienMotDePasse(email: string, duree: string = DUREES_LIEN.invitation) {
   const token = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
