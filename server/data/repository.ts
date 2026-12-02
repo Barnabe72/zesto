@@ -22,8 +22,11 @@ export interface Repository {
   getEmployee(id: string): Promise<Employee | null>;
   /** Salarié(e)s au statut « Actif » (page « Comptes » des administrateurs). */
   listActiveEmployees(): Promise<Employee[]>;
-  /** Écrit le lien magique dans la fiche (le vide d'abord s'il est déjà rempli, pour relancer l'automatisation Airtable). */
-  ecrireLienMagique(employeeId: string, lien: string): Promise<void>;
+  /**
+   * Écrit le lien magique dans la fiche. `relancer` : le vide d'abord s'il est déjà rempli, pour que l'automatisation
+   * Airtable reparte ; sans `relancer`, simple remplacement (renouvellement silencieux d'un lien qui va expirer).
+   */
+  ecrireLienMagique(employeeId: string, lien: string, relancer: boolean): Promise<void>;
   listBirthdays(today: string): Promise<Anniversaires>;
 
   // Pointeuse (les e-mails servent aux contrôles d'accès et aux notifications, jamais envoyés au front)

@@ -167,9 +167,10 @@ const transport = config.smtp.host
 
 /**
  * Crée un lien « Choisir mon mot de passe » (le « lien magique »), à usage unique.
- * Une invitation dure 30 jours ; un « mot de passe oublié » 30 minutes par e-mail, 2 heures via Airtable.
+ * Invitation : 30 jours par e-mail ; dans Airtable, lien changé chaque jour et valable 48 h (le lien de la veille marche encore le matin).
+ * Mot de passe oublié : 30 minutes par e-mail, 2 heures via Airtable.
  */
-export const DUREES_LIEN = { invitation: "30d", oubliEmail: "30m", oubliAirtable: "2h" } as const;
+export const DUREES_LIEN = { invitation: "30d", invitationAirtable: "48h", oubliEmail: "30m", oubliAirtable: "2h" } as const;
 export async function creerLienMotDePasse(email: string, duree: string = DUREES_LIEN.oubliEmail) {
   const token = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
@@ -248,7 +249,11 @@ export function modeEnvoi(): "email" | "airtable" | null {
  * Le lien est créé pour l'adresse « E-mail » de la fiche (celle à qui l'automatisation écrit).
  * Renvoie l'adresse du compte concerné, ou null si rien n'a pu être transmis.
  */
-export async function transmettreLien(email: string, type: "invitation" | "oubli"): Promise<{ via: "email" | "airtable"; email: string } | null> {
+export async function transmettreLien(
+  email: string,
+  type: "invitation" | "oubli",
+  relancer = true,
+): Promise<{ via: "email" | "airtable"; email: string } | null> {
   const mode = modeEnvoi();
   if (mode === "email") {
     const user = await buildSessionUser(email);
@@ -260,8 +265,8 @@ export async function transmettreLien(email: string, type: "invitation" | "oubli
     const emp = await repo.findEmployeeByEmail(email);
     if (!emp) return null;
     const compte = emp.email?.trim().toLowerCase() || email;
-    const lien = await creerLienMotDePasse(compte, type === "invitation" ? DUREES_LIEN.invitation : DUREES_LIEN.oubliAirtable);
-    await repo.ecrireLienMagique(emp.id, lien);
+    const lien = await creerLienMotDePasse(compte, type === "invitation" ? DUREES_LIEN.invitationAirtable : DUREES_LIEN.oubliAirtable);
+    await repo.ecrireLienMagique(emp.id, lien, relancer);
     return { via: "airtable", email: compte };
   }
   return null;

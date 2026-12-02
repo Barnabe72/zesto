@@ -138,9 +138,9 @@ for (const e of employees) e.creeLe ??= "2026-01-01T08:00:00.000Z";
 export const liensMagiquesMock = new Map<string, string>();
 
 export const mockRepository: Repository = {
-  async ecrireLienMagique(employeeId, lien) {
+  async ecrireLienMagique(employeeId, lien, relancer) {
     liensMagiquesMock.set(employeeId, lien);
-    console.log(`[mock] Lien magic Zesto de ${employeeId} : ${lien}`);
+    console.log(`[mock] Lien magic Zesto de ${employeeId}${relancer ? "" : " (renouvelé)"} : ${lien}`);
   },
 
   async findEmployeeByEmail(email) {

@@ -159,8 +159,8 @@ export const airtableRepository: Repository = {
     return (await allEmployees()).filter((r) => text(r.fields["Statut"]).toLowerCase() === "actif").map((r) => toEmployee(r));
   },
 
-  async ecrireLienMagique(employeeId, lien) {
-    const actuel = text((await find(RH(), T.salaries, employeeId)).fields[CHAMP_LIEN_MAGIQUE]);
+  async ecrireLienMagique(employeeId, lien, relancer) {
+    const actuel = relancer ? text((await find(RH(), T.salaries, employeeId)).fields[CHAMP_LIEN_MAGIQUE]) : "";
     if (actuel) {
       // Vider puis remplir : l'automatisation « l'entrée correspond aux conditions » se déclenche à nouveau
       await update(RH(), T.salaries, employeeId, { [CHAMP_LIEN_MAGIQUE]: null });
