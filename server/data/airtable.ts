@@ -87,8 +87,12 @@ function toEmployee(r: AirtableRecord, responsableName: string | null = null): E
     securiteStricte: bool(f["Ne doit jamais être seul(e) (Sécurité stricte)"]),
     cumulHeuresMajorees: num(f["Cumul de Compteur d'heure majoré"]),
     cumulHeuresMajoreesCadre: num(f["Cumul de Compteur d'heure majoré Cadre"]),
+    creeLe: r.createdTime ?? null,
   };
 }
+
+// Champ de la fiche Salarié(e)s lu par l'automatisation Airtable « lien magique » (envoi Gmail)
+const CHAMP_LIEN_MAGIQUE = "Lien magic Zesto";
 
 function toPointage(r: AirtableRecord, names: Map<string, string>): Pointage {
   const f = r.fields;
@@ -153,6 +157,17 @@ export const airtableRepository: Repository = {
 
   async listActiveEmployees() {
     return (await allEmployees()).filter((r) => text(r.fields["Statut"]).toLowerCase() === "actif").map((r) => toEmployee(r));
+  },
+
+  async ecrireLienMagique(employeeId, lien) {
+    const actuel = text((await find(RH(), T.salaries, employeeId)).fields[CHAMP_LIEN_MAGIQUE]);
+    if (actuel) {
+      // Vider puis remplir : l'automatisation « l'entrée correspond aux conditions » se déclenche à nouveau
+      await update(RH(), T.salaries, employeeId, { [CHAMP_LIEN_MAGIQUE]: null });
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await update(RH(), T.salaries, employeeId, { [CHAMP_LIEN_MAGIQUE]: lien });
+    employeeCache = null;
   },
 
   async getEmployee(id) {

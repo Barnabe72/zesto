@@ -12,3 +12,8 @@ export function parisToday(now = new Date()): string {
 export function isIsoDate(v: unknown): v is string {
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 }
+
+/** Heure actuelle à Paris (0-23). */
+export function parisHour(now = new Date()): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(now)) % 24;
+}

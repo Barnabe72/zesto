@@ -33,6 +33,7 @@ export interface Employee {
   prioritaireOuverture: boolean;
   remplacantOuverture: boolean;
   securiteStricte: boolean;
+  creeLe?: string | null; // ISO, création de la fiche (sert au lien magique automatique)
   cumulHeuresMajorees: number | null; // en secondes
   cumulHeuresMajoreesCadre: number | null; // en secondes
 }

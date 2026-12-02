@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { config } from "./config.js";
 import { api } from "./routes.js";
 import { startScheduler } from "./push.js";
+import { demarrerInvitationsAuto } from "./invitations.js";
 import { initialiserCompteAdmin } from "./auth.js";
 
 await initialiserCompteAdmin();
@@ -43,4 +44,5 @@ if (fs.existsSync(dist)) {
 app.listen(config.port, () => {
   console.log(`ZESTO (L'atelier du ferment) sur :${config.port} (données : ${config.provider}${config.lectureSeule ? ", lecture seule" : ""})`);
   startScheduler();
+  demarrerInvitationsAuto();
 });

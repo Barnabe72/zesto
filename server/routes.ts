@@ -8,7 +8,9 @@ import {
   creerLienMotDePasse,
   definirDepuisLien,
   demanderLien,
-  envoyerLien,
+  DUREES_LIEN,
+  modeEnvoi,
+  transmettreLien,
   login,
   logout,
   motDePasseParDefaut,
@@ -23,6 +25,7 @@ import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type CompteAdmin, typ
 import { calculerHeures, weekKey } from "../shared/calculs.js";
 import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
+import { aInviter } from "./invitations.js";
 
 const DEMARRAGE = new Date().toISOString();
 
@@ -303,25 +306,24 @@ api.get(
     config.tablette2.forEach((e) => ajouter(e, { nom: "Tablette 2", service: null, type: "tablette", roles: ["tablette2"] }));
     config.admins.forEach((e) => ajouter(e, { nom: "Administrateur", service: null, type: "admin", roles: ["admin"] }));
     const liste = [...comptes.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-    res.json({ smtp: smtpConfigure(), comptes: liste });
+    res.json({ smtp: smtpConfigure(), envoi: modeEnvoi(), comptes: liste });
   }),
 );
 
-// Invitation « Choisir mon mot de passe » (lien 7 jours) : envoyée par e-mail, ou renvoyée à l'administrateur pour qu'il la transmette
+// Invitation (lien magique 30 jours) : transmise par e-mail ou via Airtable, ou renvoyée à l'administrateur pour qu'il la copie
 api.post(
   "/admin/comptes/lien",
   requireRole("admin"),
   wrap(async (req, res) => {
     const email = await compteAutorise(req.body?.email);
-    const lien = await creerLienMotDePasse(email, true);
     if (req.body?.envoyer) {
-      const user = await buildSessionUser(email);
-      if (await envoyerLien(email, lien, { prenom: user?.prenom })) {
-        noterInvitation(email);
-        return res.json({ envoye: true, ...infosCompte(email) });
+      const r = await transmettreLien(email, "invitation");
+      if (r) {
+        noterInvitation(r.email);
+        return res.json({ envoye: true, via: r.via, email: r.email, ...infosCompte(r.email) });
       }
     }
-    res.json({ envoye: false, lien });
+    res.json({ envoye: false, lien: await creerLienMotDePasse(email, DUREES_LIEN.invitation) });
   }),
 );
 
@@ -330,20 +332,16 @@ api.post(
   "/admin/comptes/inviter",
   requireRole("admin"),
   wrap(async (_req, res) => {
-    if (!smtpConfigure()) throw httpError(400, "Aucun envoi d'e-mail n'est configuré sur le serveur.");
-    const exclus = new Set([...config.tablette1, ...config.tablette2, ...config.admins]);
+    if (!modeEnvoi()) throw httpError(400, "Aucun envoi n'est possible : configurez l'e-mail ou désactivez la lecture seule.");
     const envoyes: { email: string; invitationLe: string | null }[] = [];
     const echecs: string[] = [];
-    for (const emp of await repo.listActiveEmployees()) {
-      const adresses = [emp.email, emp.email2].map((e) => e?.trim().toLowerCase() ?? "").filter((e) => e && !exclus.has(e));
-      // Fiche déjà active (une de ses adresses a un mot de passe) ou déjà invitée : on passe
-      if (!adresses.length || adresses.some((e) => infosCompte(e).motDePasseLe || infosCompte(e).invitationLe)) continue;
-      const email = adresses[0];
+    for (const emp of await aInviter()) {
+      const email = (emp.email ?? emp.email2)!.trim().toLowerCase();
       try {
-        const lien = await creerLienMotDePasse(email, true);
-        await envoyerLien(email, lien, { prenom: emp.prenom || undefined });
-        noterInvitation(email);
-        envoyes.push({ email, invitationLe: infosCompte(email).invitationLe });
+        const r = await transmettreLien(email, "invitation");
+        if (!r) throw new Error("rien n'a pu être transmis");
+        noterInvitation(r.email);
+        envoyes.push({ email: r.email, invitationLe: infosCompte(r.email).invitationLe });
       } catch (e) {
         console.error(`[invitation] ${email} :`, (e as Error).message);
         echecs.push(email);

@@ -32,6 +32,11 @@ export const config = {
     pass: process.env.SMTP_PASS ?? "",
     from: process.env.SMTP_FROM ?? "L'atelier du ferment <portail@localhost>",
   },
+  // Lien magique : sans SMTP, le lien « Choisir mon mot de passe » est écrit dans le champ « Lien magic Zesto »
+  // de la fiche Salarié(e)s, et une automatisation Airtable (Gmail) l'envoie. LIEN_MAGIQUE_AIRTABLE=0 pour couper.
+  lienMagiqueAirtable: process.env.LIEN_MAGIQUE_AIRTABLE !== "0",
+  // Fiches créées après cette date (ISO) : lien magique rempli automatiquement. Par défaut : premier démarrage.
+  liensAutoDepuis: process.env.LIENS_AUTO_DEPUIS ?? "",
   isProd: process.env.NODE_ENV === "production",
 };
 

@@ -61,7 +61,15 @@ Redémarrer ensuite le site depuis le Manager.
 ## Mettre à jour ZESTO
 En SSH dans le dossier du site : `git pull`, puis **Redémarrer** dans le Manager (la commande de construction recompile).
 
-## Envoi des e-mails (invitations, mot de passe oublié)
+## Lien magique via Airtable (mode actuel, sans SMTP)
+Tant qu'aucun SMTP n'est configuré, ZESTO écrit le lien « Choisir mon mot de passe » dans le champ **Lien magic Zesto** de la fiche Salarié(e)s (base RH), et une automatisation Airtable l'envoie avec Gmail (compte admin@latelierduferment.com déjà connecté à Airtable).
+- Automatisation : déclencheur **« Lorsqu'une entrée correspond aux conditions »**, table Salarié(e)s, conditions **Lien magic Zesto n'est pas vide** et **Statut = Actif** ; action **Gmail → Envoyer un e-mail** à {E-mail} avec {Lien magic Zesto} dans le message (texte valable pour une invitation comme pour un mot de passe oublié).
+- Nouvelle fiche « Actif » avec un e-mail : lien rempli automatiquement dans les 5 minutes (6 h - 21 h). Les fiches existantes : page **Comptes** → Inviter / invitation groupée.
+- Pour renvoyer, ZESTO vide puis remplit le champ : l'automatisation repart.
+- Nécessite l'écriture Airtable activée (LECTURE_SEULE=0). Pour couper : `LIEN_MAGIQUE_AIRTABLE=0` dans `.env`.
+
+## Envoi des e-mails par SMTP (option)
+Si un SMTP est configuré, il remplace l'automatisation Airtable (e-mails envoyés directement par ZESTO).
 La messagerie de L'atelier du ferment est chez **Google Workspace** ; ZESTO envoie depuis `admin@latelierduferment.com`.
 1. Se connecter à Google avec `admin@latelierduferment.com`. La validation en deux étapes doit être activée sur ce compte.
 2. Ouvrir https://myaccount.google.com/apppasswords → nom « ZESTO » → **Créer** : noter le mot de passe de 16 lettres.

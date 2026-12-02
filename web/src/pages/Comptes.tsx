@@ -54,12 +54,14 @@ function Copier({ texte }: { texte: string }) {
 }
 
 type Action = { type: "lien" | "provisoire" | "retirer"; compte: CompteAdmin } | null;
+/** Comment partent les liens : e-mail (SMTP), Airtable (champ « Lien magic Zesto » + automatisation Gmail), ou à copier. */
+type Envoi = "email" | "airtable" | null;
 type ResultatInvitations = { envoyes: { email: string; invitationLe: string | null }[]; echecs: string[] };
 
 export default function Comptes() {
   const { me } = useSession();
   const toast = useToast();
-  const { data, erreur, chargement, setData } = useDonnees(() => api<{ smtp: boolean; comptes: CompteAdmin[] }>("/admin/comptes"));
+  const { data, erreur, chargement, setData } = useDonnees(() => api<{ smtp: boolean; envoi: Envoi; comptes: CompteAdmin[] }>("/admin/comptes"));
   const [filtre, setFiltre] = useState<Filtre>("Tous");
   const [recherche, setRecherche] = useState("");
   const [action, setAction] = useState<Action>(null);
@@ -111,10 +113,10 @@ export default function Comptes() {
     <section className="flex flex-col gap-5 pb-10">
       <EnTete
         titre="Comptes et mots de passe"
-        sousTitre="Qui a accès à ZESTO. Les mots de passe restent dans ZESTO : rien n'est écrit dans Airtable."
+        sousTitre="Qui a accès à ZESTO. Les mots de passe restent dans ZESTO, ils ne sont jamais écrits dans Airtable."
         icone={<KeyRound size={24} aria-hidden />}
         action={
-          data?.smtp && aInviter > 0 ? (
+          data?.envoi && aInviter > 0 ? (
             <Bouton icone={<Send size={16} />} onClick={() => setInviterTous(true)}>
               Inviter les salarié(e)s sans mot de passe
             </Bouton>
@@ -148,10 +150,15 @@ export default function Comptes() {
         </div>
       )}
 
-      {data && !data.smtp && (
+      {data && !data.envoi && (
         <div className="rounded-xl border border-soleil-500/30 bg-soleil-50 px-4 py-3 text-sm text-soleil-600">
-          Aucun envoi d'e-mail n'est configuré : les liens s'affichent ici pour que vous les transmettiez vous-même (SMS, WhatsApp…). Pour envoyer les
-          invitations automatiquement, configurez l'envoi d'e-mails sur le serveur (« npm run configurer »).
+          Aucun envoi n'est possible : les liens s'affichent ici pour que vous les transmettiez vous-même (SMS, WhatsApp…).
+        </div>
+      )}
+      {data?.envoi === "airtable" && (
+        <div className="rounded-xl border border-creme-400 bg-white px-4 py-3 text-sm text-encre-moyen">
+          Les liens magiques sont écrits dans la fiche Salarié(e)s (champ « Lien magic Zesto ») et votre automatisation Airtable les envoie par e-mail. Une
+          nouvelle fiche « Actif » reçoit son lien automatiquement (dans les 5 minutes, de 6 h à 21 h).
         </div>
       )}
 
@@ -228,8 +235,8 @@ export default function Comptes() {
                 <div className="flex flex-wrap gap-2">
                   {/* Le compte local « admin » n'a pas d'adresse e-mail : pas d'invitation possible */}
                   {c.email.includes("@") && (
-                    <Bouton variant="secondaire" taille="sm" icone={data.smtp ? <Mail size={16} /> : <Link2 size={16} />} onClick={() => ouvrir("lien", c)}>
-                      {data.smtp ? (c.invitationLe ? "Réinviter" : "Inviter") : "Lien"}
+                    <Bouton variant="secondaire" taille="sm" icone={data.envoi ? <Mail size={16} /> : <Link2 size={16} />} onClick={() => ouvrir("lien", c)}>
+                      {data.envoi ? (c.invitationLe ? "Réinviter" : "Inviter") : "Lien"}
                     </Bouton>
                   )}
                   <Bouton variant="secondaire" taille="sm" icone={<LockKeyhole size={16} />} onClick={() => ouvrir("provisoire", c)}>
@@ -248,20 +255,25 @@ export default function Comptes() {
       )}
 
       {/* Lien « Choisir mon mot de passe » */}
-      <Fenetre ouvert={action?.type === "lien"} onFermer={fermer} titre={data?.smtp ? "Inviter sur ZESTO" : "Lien de mot de passe"}>
+      <Fenetre ouvert={action?.type === "lien"} onFermer={fermer} titre={data?.envoi ? "Inviter sur ZESTO" : "Lien de mot de passe"}>
         {action && (
           <div className="space-y-4 text-sm">
             <p className="m-0">
-              {data?.smtp ? (
+              {data?.envoi === "email" ? (
                 <>
                   <b>{action.compte.nom}</b> reçoit un e-mail de bienvenue à <b>{action.compte.email}</b> avec un lien pour choisir son mot de passe.
+                </>
+              ) : data?.envoi === "airtable" ? (
+                <>
+                  Un lien magique est écrit dans la fiche Airtable de <b>{action.compte.nom}</b> (champ « Lien magic Zesto ») : votre automatisation l'envoie
+                  à l'adresse « E-mail » de la fiche. Le lien permet de choisir son mot de passe.
                 </>
               ) : (
                 <>
                   Lien pour <b>{action.compte.nom}</b> ({action.compte.email}) : il permet de choisir son mot de passe.
                 </>
               )}{" "}
-              Lien valable 7 jours, utilisable une seule fois.
+              Lien valable 30 jours, utilisable une seule fois.
             </p>
             {lien ? (
               <div className="space-y-2">
@@ -272,30 +284,30 @@ export default function Comptes() {
               </div>
             ) : (
               <div className="flex flex-wrap gap-2">
-                {data?.smtp && (
+                {data?.envoi && (
                   <Bouton
                     icone={<Mail size={16} />}
                     chargement={envoi}
                     onClick={() =>
                       executer(async () => {
-                        const r = await api<{ envoye: boolean; lien?: string } & Partial<CompteAdmin>>("/admin/comptes/lien", {
+                        const r = await api<{ envoye: boolean; via?: Envoi; lien?: string } & Partial<CompteAdmin>>("/admin/comptes/lien", {
                           json: { email: action.compte.email, envoyer: true },
                         });
-                        if (r.envoye) {
-                          majCompte(action.compte.email, { invitationLe: r.invitationLe ?? null });
-                          toast("succes", `Invitation envoyée à ${action.compte.email}`);
+                        if (r.envoye && r.email) {
+                          majCompte(r.email, { invitationLe: r.invitationLe ?? null });
+                          toast("succes", r.via === "airtable" ? `Lien magique écrit dans la fiche de ${action.compte.nom}` : `Invitation envoyée à ${r.email}`);
                           fermer();
                         } else setLien(r.lien ?? null);
                       })
                     }
                   >
-                    Envoyer l'invitation par e-mail
+                    {data.envoi === "airtable" ? "Écrire le lien magique dans Airtable" : "Envoyer l'invitation par e-mail"}
                   </Bouton>
                 )}
                 <Bouton
-                  variant={data?.smtp ? "secondaire" : "primaire"}
+                  variant={data?.envoi ? "secondaire" : "primaire"}
                   icone={<Link2 size={16} />}
-                  chargement={envoi && !data?.smtp}
+                  chargement={envoi && !data?.envoi}
                   onClick={() =>
                     executer(async () => {
                       const r = await api<{ lien: string }>("/admin/comptes/lien", { json: { email: action.compte.email } });
@@ -331,7 +343,8 @@ export default function Comptes() {
                   const n = r.envoyes.length;
                   toast(
                     r.echecs.length ? "erreur" : "succes",
-                    `${n} invitation${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""}` + (r.echecs.length ? ` · échec pour ${r.echecs.join(", ")}` : ""),
+                    `${n} invitation${n > 1 ? "s" : ""} ${data?.envoi === "airtable" ? "transmise" : "envoyée"}${n > 1 ? "s" : ""}` +
+                      (r.echecs.length ? ` · échec pour ${r.echecs.join(", ")}` : ""),
                   );
                   setInviterTous(false);
                 })
@@ -344,8 +357,9 @@ export default function Comptes() {
       >
         <div className="space-y-3 text-sm">
           <p className="m-0">
-            Chaque salarié(e) actif qui n'a pas encore de mot de passe et n'a jamais été invité(e) reçoit un e-mail de bienvenue avec un lien pour choisir son
-            mot de passe (valable 7 jours). Une seule adresse par fiche Salarié(e)s.
+            Chaque salarié(e) actif qui n'a pas encore de mot de passe et n'a jamais été invité(e) reçoit un lien magique pour choisir son mot de passe
+            (valable 30 jours){data?.envoi === "airtable" ? " : il est écrit dans sa fiche Airtable et votre automatisation l'envoie par e-mail" : " par e-mail"}.
+            Une seule adresse par fiche Salarié(e)s.
           </p>
           <p className="m-0 text-encre-douce">Environ {aInviter} personne{aInviter > 1 ? "s" : ""}. Les tablettes et le compte admin ne sont pas concernés.</p>
         </div>

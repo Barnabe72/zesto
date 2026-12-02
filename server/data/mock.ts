@@ -133,7 +133,16 @@ const mouvements: Mouvement[] = [
 const strip = ({ emails: _e, ...p }: Pointage & { emails: string[] }): Pointage => p;
 const between = (d: string, from: string, to: string) => d >= from && d <= to;
 
+// Jeu de test : fiches créées le 1er janvier 2026 ; liens magiques gardés en mémoire
+for (const e of employees) e.creeLe ??= "2026-01-01T08:00:00.000Z";
+export const liensMagiquesMock = new Map<string, string>();
+
 export const mockRepository: Repository = {
+  async ecrireLienMagique(employeeId, lien) {
+    liensMagiquesMock.set(employeeId, lien);
+    console.log(`[mock] Lien magic Zesto de ${employeeId} : ${lien}`);
+  },
+
   async findEmployeeByEmail(email) {
     const e = email.toLowerCase();
     return employees.find((x) => x.email?.toLowerCase() === e || x.email2?.toLowerCase() === e) ?? null;
