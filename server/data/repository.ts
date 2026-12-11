@@ -41,8 +41,8 @@ export interface Repository {
 
   /**
    * Planning de production d'une semaine (lundi -> dimanche) : salarié(e)s actifs des services Production et
-   * Logistique, dans l'ordre du planning. `majore` est renseigné pour tout le monde : c'est la route qui le retire
-   * des lignes des collègues.
+   * Logistique, dans l'ordre du planning. Renvoie toute l'équipe : c'est la route qui ne garde que la ligne de la
+   * personne connectée.
    */
   listPlanningProduction(du: string, au: string): Promise<LignePlanningProduction[]>;
 

@@ -187,7 +187,7 @@ export interface LignePlanningProduction {
   service: string | null;
   photoUrl: string | null;
   contratHeures: number | null; // heures hebdomadaires du contrat couvrant la semaine
-  majore: number | null; // secondes ; envoyé au front uniquement pour sa propre ligne
+  majore: number | null; // secondes
   moi: boolean;
   jours: JourPlanningProduction[]; // 7 jours, lundi -> dimanche
 }
@@ -195,7 +195,7 @@ export interface LignePlanningProduction {
 export interface PlanningProduction {
   du: string; // lundi
   au: string; // dimanche
-  lignes: LignePlanningProduction[];
+  lignes: LignePlanningProduction[]; // uniquement la ligne de la personne connectée (0 ou 1)
 }
 
 /** Services qui figurent dans le planning de production (et qui y ont accès). */

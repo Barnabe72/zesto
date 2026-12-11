@@ -162,13 +162,13 @@ api.get(
 );
 
 // --- Planning de production (lecture seule) ---
-// Réservé aux services Production et Logistique (et au compte admin, pour vérifier). Chacun voit la grille de
-// l'équipe, mais le compteur d'heures majorées n'est envoyé que pour sa propre ligne.
+// Réservé aux services Production et Logistique. Chacun ne reçoit QUE sa propre ligne (horaires prévus et pointés,
+// contrat, heures majorées) : rien de ce qui concerne les collègues ne sort du serveur.
 api.get(
   "/planning-production",
   wrap(async (req, res) => {
     const me = req.user!;
-    if (!SERVICES_PLANNING_PRODUCTION.includes(norm(me.service)) && !me.roles.includes("admin")) throw httpError(403, "Accès non autorisé");
+    if (!me.employeeId || !SERVICES_PLANNING_PRODUCTION.includes(norm(me.service))) throw httpError(403, "Accès non autorisé");
     const { from } = req.query;
     if (!isIsoDate(from)) throw httpError(400, "Semaine invalide");
     // On repart toujours du lundi de la semaine demandée
@@ -176,10 +176,7 @@ api.get(
     const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
     const du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
     const au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
-    const lignes = (await repo.listPlanningProduction(du, au)).map((l) => {
-      const moi = !!me.employeeId && l.id === me.employeeId;
-      return { ...l, moi, majore: moi ? l.majore : null };
-    });
+    const lignes = (await repo.listPlanningProduction(du, au)).filter((l) => l.id === me.employeeId).map((l) => ({ ...l, moi: true }));
     const reponse: PlanningProduction = { du, au, lignes };
     res.json(reponse);
   }),

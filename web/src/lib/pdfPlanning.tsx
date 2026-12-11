@@ -37,7 +37,7 @@ function Feuille({ infos, lignes, page, pages }: { infos: Infos; lignes: LignePl
       {/* Bandeau */}
       <div style={{ borderRadius: 16, padding: "16px 22px", marginBottom: 14, color: "#ffffff", backgroundColor: NUIT, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div>
-          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1 }}>Planning Production</div>
+          <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1 }}>{infos.salaries === 1 ? `Planning de ${lignes[0]?.prenom ?? ''} ${lignes[0]?.nom ?? ''}` : 'Planning Production'}</div>
           <div style={{ fontSize: 13, opacity: 0.85, marginTop: 4 }}>
             L'atelier du ferment · {infos.salaries} salarié{infos.salaries > 1 ? "s" : ""} · {formaterMinutes(infos.totalEquipe)} prévues cette semaine
           </div>
