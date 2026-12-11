@@ -16,7 +16,8 @@ function SynchroAncre() {
   useEffect(() => {
     const nom = pathname.replace(/^\//, "");
     history.replaceState(null, "", nom ? `#${nom}` : location.pathname + location.search);
-    window.scrollTo(0, 0);
+    // Le défilement se fait dans #root (la page elle-même est figée)
+    document.getElementById("root")?.scrollTo(0, 0);
   }, [pathname]);
   return null;
 }

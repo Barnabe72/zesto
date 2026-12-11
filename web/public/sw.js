@@ -1,7 +1,7 @@
 // Service worker du portail : mise en cache de l'interface + notifications push.
 // Les appels /api ne sont jamais mis en cache (données de pointage toujours fraîches).
 
-const VERSION = "portail-v1";
+const VERSION = "portail-v2";
 const COQUILLE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
