@@ -212,7 +212,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Logo />
       </header>
 
-      <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
+      <main className="mx-auto w-full min-w-0 max-w-[1120px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
         {DEMO && (
           <div className="mb-5 rounded-xl border border-soleil-500/30 bg-soleil-50 px-4 py-2.5 text-sm text-soleil-600">
             Démo avec des données fictives : rien n'est enregistré dans Airtable. Installation et notifications : version hébergée uniquement.

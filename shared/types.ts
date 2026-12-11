@@ -165,6 +165,42 @@ export interface NouveauMouvement {
   statut: string;
 }
 
+/** Une journée du planning de production (table Pointeuse : prévu + pointé). */
+export interface JourPlanningProduction {
+  date: string; // AAAA-MM-JJ
+  existe: boolean; // une ligne existe pour ce jour
+  etiquette: string | null;
+  prevuArrivee: string | null; // ISO
+  prevuSortie: string | null; // ISO
+  pausePrevue: number; // minutes, déduites du temps prévu
+  activite: string | null; // Production, Conditionnement, Logistique
+  arrivee: string | null; // ISO, pointé
+  sortie: string | null; // ISO, pointé
+  commentaire: string;
+}
+
+/** Une ligne (un·e salarié·e) du planning de production. */
+export interface LignePlanningProduction {
+  id: string;
+  prenom: string;
+  nom: string;
+  service: string | null;
+  photoUrl: string | null;
+  contratHeures: number | null; // heures hebdomadaires du contrat couvrant la semaine
+  majore: number | null; // secondes ; envoyé au front uniquement pour sa propre ligne
+  moi: boolean;
+  jours: JourPlanningProduction[]; // 7 jours, lundi -> dimanche
+}
+
+export interface PlanningProduction {
+  du: string; // lundi
+  au: string; // dimanche
+  lignes: LignePlanningProduction[];
+}
+
+/** Services qui figurent dans le planning de production (et qui y ont accès). */
+export const SERVICES_PLANNING_PRODUCTION = ["production", "logistique"];
+
 export const PAUSE_OPTIONS = ["0", ...Array.from({ length: 30 }, (_, i) => String(15 + i * 5))];
 
 /** Ligne de la page « Comptes » (administrateurs). */

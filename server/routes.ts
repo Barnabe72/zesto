@@ -21,7 +21,16 @@ import {
 } from "./auth.js";
 import { definirMotDePasse, infosCompte, noterInvitation, retirerMotDePasse, verifierRegle } from "./credentials.js";
 import { isIsoDate, parisToday } from "./time.js";
-import { NATURES_CONGES, PAUSE_OPTIONS, STATUTS_MOUVEMENT, type CompteAdmin, type Pointage, type Role } from "../shared/types.js";
+import {
+  NATURES_CONGES,
+  PAUSE_OPTIONS,
+  SERVICES_PLANNING_PRODUCTION,
+  STATUTS_MOUVEMENT,
+  type CompteAdmin,
+  type PlanningProduction,
+  type Pointage,
+  type Role,
+} from "../shared/types.js";
 import { calculerHeures, weekKey } from "../shared/calculs.js";
 import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
@@ -149,6 +158,30 @@ api.get(
     if (!isIsoDate(from) || !isIsoDate(to) || from > to) throw httpError(400, "Période invalide");
     if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > 62) throw httpError(400, "Période trop longue");
     res.json(await repo.listMyPointagesBetween(req.user!.email, from, to));
+  }),
+);
+
+// --- Planning de production (lecture seule) ---
+// Réservé aux services Production et Logistique (et au compte admin, pour vérifier). Chacun voit la grille de
+// l'équipe, mais le compteur d'heures majorées n'est envoyé que pour sa propre ligne.
+api.get(
+  "/planning-production",
+  wrap(async (req, res) => {
+    const me = req.user!;
+    if (!SERVICES_PLANNING_PRODUCTION.includes(norm(me.service)) && !me.roles.includes("admin")) throw httpError(403, "Accès non autorisé");
+    const { from } = req.query;
+    if (!isIsoDate(from)) throw httpError(400, "Semaine invalide");
+    // On repart toujours du lundi de la semaine demandée
+    const [y, m, d] = from.split("-").map(Number);
+    const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+    const du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
+    const au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
+    const lignes = (await repo.listPlanningProduction(du, au)).map((l) => {
+      const moi = !!me.employeeId && l.id === me.employeeId;
+      return { ...l, moi, majore: moi ? l.majore : null };
+    });
+    const reponse: PlanningProduction = { du, au, lignes };
+    res.json(reponse);
   }),
 );
 

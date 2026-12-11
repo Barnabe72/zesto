@@ -25,6 +25,8 @@ import type {
   Contrat,
   DemandeConge,
   Employee,
+  JourPlanningProduction,
+  LignePlanningProduction,
   Mouvement,
   Pointage,
   RecapSemaine,
@@ -125,6 +127,44 @@ const emailsOf = (v: unknown) =>
 
 
 
+// --- Planning de production : champs lus par identifiant (les mêmes que l'interface Airtable « Planning Production ») ---
+const PP = {
+  salarie: "fldkew8FWYPlAuFOj", // Pointeuse : Salarié(e)s
+  date: "fldSuLFJn8lEbiwSl",
+  arrive: "flda8Z63HnPhe0S4a", // pointé
+  sortie: "fld18UCF8oSv2ilUy", // pointé
+  etiquette: "fldD8V8xm9IAGDEsz",
+  prevuArrive: "fldzQwp3YgJQ8QoLv",
+  prevuSortie: "fldSdafeimX1ueSyF",
+  prevuPause: "fldk0ZYDhixE0v97S", // choix unique, en minutes
+  activite: "fldvS63prySO10vkT",
+  commentaire: "flduVucMng0WOzYgF",
+};
+const PS = {
+  prenom: "fld0k22pw5TQKm5TR", // Salarié(e)s
+  nom: "fldHqABH6ig446kux",
+  photo: "fldFh40Y1cyvdnc6J",
+  service: "fldB8hK1Rh0QQwSKL",
+  poste: "fldavPNop9gnQGTdf",
+  majore: "fldTW4aC8J4nroT3X",
+  majoreCadre: "fldXjQNSKe5agzthu",
+  ordre: "fldDz5rKEAQIefO4P",
+};
+const PC = {
+  salarie: "fldxJWcN3FBcPqkIb", // Contrat
+  debut: "fldMHrhr1UnJGDcZg",
+  fin: "fldOPmLGgvWTOdFQZ",
+  heures: "fldF3mQ5Qo1fFY00h",
+};
+const CACHE_PLANNING_MS = 60_000;
+const planningsProduction = new Map<string, { at: number; data: LignePlanningProduction[] }>();
+const ids = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string") : []);
+const joursDeLaSemaine = (du: string) =>
+  Array.from({ length: 7 }, (_, i) => {
+    const [y, m, d] = du.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+  });
+
 // Cache des pointages du jour (vidé à chaque arrivée, pause ou sortie)
 const CACHE_POINTAGES_MS = 60_000;
 const pointagesDuJour = new Map<string, { at: number; data: (Pointage & { emails: string[] })[] }>();
@@ -223,6 +263,100 @@ export const airtableRepository: Repository = {
     return records
       .filter((r) => emailsOf(r.fields["E-mail"]).includes(email.toLowerCase()))
       .map((r) => toPointage(r, names));
+  },
+
+  async listPlanningProduction(du, au) {
+    const enCache = planningsProduction.get(du);
+    if (enCache && Date.now() - enCache.at < CACHE_PLANNING_MS) return enCache.data;
+    const [salaries, pointages, contrats] = await Promise.all([
+      selectAll(RH(), T.salaries, {
+        filterByFormula: `AND({Statut}="Actif", OR(TRIM({Service}&"")="Production", TRIM({Service}&"")="Logistique"))`,
+        fields: Object.values(PS),
+        parIdDeChamp: true,
+      }),
+      selectAll(RH(), T.pointeuse, {
+        filterByFormula: `AND(NOT(IS_BEFORE({Date}, ${str(du)})), NOT(IS_AFTER({Date}, ${str(au)})))`,
+        fields: Object.values(PP),
+        parIdDeChamp: true,
+      }),
+      selectAll(RH(), T.contrat, { fields: Object.values(PC), parIdDeChamp: true }),
+    ]);
+
+    // Heures hebdomadaires du contrat couvrant la semaine (le plus récent si plusieurs)
+    const heuresContrat = new Map<string, number>();
+    const debutRetenu = new Map<string, string>();
+    for (const c of contrats) {
+      const debut = dateOnly(c.fields[PC.debut]);
+      const fin = dateOnly(c.fields[PC.fin]);
+      if (!debut || debut > au || (fin && fin < du)) continue;
+      const heures = Number(text(c.fields[PC.heures]).replace(",", "."));
+      if (!Number.isFinite(heures) || heures <= 0) continue;
+      for (const id of ids(c.fields[PC.salarie])) {
+        const precedent = debutRetenu.get(id);
+        if (!precedent || debut > precedent) {
+          debutRetenu.set(id, debut);
+          heuresContrat.set(id, heures);
+        }
+      }
+    }
+
+    // Journées par salarié(e) puis par date
+    const parSalarie = new Map<string, Map<string, JourPlanningProduction>>();
+    for (const p of pointages) {
+      const salarieId = ids(p.fields[PP.salarie])[0];
+      const arrivee = textOrNull(p.fields[PP.arrive]);
+      // Le champ Date fait foi ; à défaut, le jour (heure de Paris) de l'arrivée pointée
+      const date = dateOnly(p.fields[PP.date]) ?? (arrivee ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(arrivee)) : null);
+      if (!salarieId || !date) continue;
+      const pause = parseInt(text(p.fields[PP.prevuPause]), 10);
+      if (!parSalarie.has(salarieId)) parSalarie.set(salarieId, new Map());
+      parSalarie.get(salarieId)!.set(date, {
+        date,
+        existe: true,
+        etiquette: textOrNull(p.fields[PP.etiquette]),
+        prevuArrivee: textOrNull(p.fields[PP.prevuArrive]),
+        prevuSortie: textOrNull(p.fields[PP.prevuSortie]),
+        pausePrevue: Number.isFinite(pause) && pause > 0 ? pause : 0,
+        activite: textOrNull(p.fields[PP.activite]),
+        arrivee,
+        sortie: textOrNull(p.fields[PP.sortie]),
+        commentaire: text(p.fields[PP.commentaire]),
+      });
+    }
+
+    const semaine = joursDeLaSemaine(du);
+    const data = salaries
+      .map((s, index) => ({ s, index, ordre: num(s.fields[PS.ordre]) }))
+      // Tri par « Ordre planning » (vides à la fin, dans l'ordre d'origine)
+      .sort((a, b) => {
+        if (a.ordre == null && b.ordre == null) return a.index - b.index;
+        if (a.ordre == null) return 1;
+        if (b.ordre == null) return -1;
+        return a.ordre - b.ordre || a.index - b.index;
+      })
+      .map(({ s }): LignePlanningProduction => {
+        const f = s.fields;
+        // Même règle que la page « Heures majorées » : compteur Cadre pour les responsables
+        const responsable = text(f[PS.poste]).toLowerCase().includes("responsable");
+        const jours = parSalarie.get(s.id);
+        return {
+          id: s.id,
+          prenom: text(f[PS.prenom]),
+          nom: text(f[PS.nom]),
+          service: textOrNull(f[PS.service]),
+          photoUrl: firstImage(f[PS.photo]),
+          contratHeures: heuresContrat.get(s.id) ?? null,
+          majore: num(f[responsable ? PS.majoreCadre : PS.majore]),
+          moi: false,
+          jours: semaine.map(
+            (date): JourPlanningProduction =>
+              jours?.get(date) ?? { date, existe: false, etiquette: null, prevuArrivee: null, prevuSortie: null, pausePrevue: 0, activite: null, arrivee: null, sortie: null, commentaire: "" },
+          ),
+        };
+      });
+    planningsProduction.clear();
+    planningsProduction.set(du, { at: Date.now(), data });
+    return data;
   },
 
   async getPointage(id) {

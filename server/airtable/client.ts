@@ -49,6 +49,8 @@ export interface SelectOptions {
   fields?: string[];
   sort?: { field: string; direction?: "asc" | "desc" }[];
   maxRecords?: number;
+  /** Réponse indexée par identifiant de champ (fld…) plutôt que par nom : insensible aux renommages. */
+  parIdDeChamp?: boolean;
 }
 
 export async function selectAll(baseId: string, table: string, opts: SelectOptions = {}): Promise<AirtableRecord[]> {
@@ -63,6 +65,7 @@ export async function selectAll(baseId: string, table: string, opts: SelectOptio
       params.set(`sort[${i}][field]`, s.field);
       params.set(`sort[${i}][direction]`, s.direction ?? "asc");
     });
+    if (opts.parIdDeChamp) params.set("returnFieldsByFieldId", "true");
     params.set("pageSize", "100");
     params.set("timeZone", "Europe/Paris");
     params.set("userLocale", "fr");

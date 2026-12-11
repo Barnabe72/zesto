@@ -3,7 +3,7 @@
 
 import { mockRepository as repo } from "../../../server/data/mock";
 import { parisToday } from "../../../server/time";
-import { PAUSE_OPTIONS, NATURES_CONGES, STATUTS_MOUVEMENT, type Role, type SessionUser } from "@shared/types";
+import { PAUSE_OPTIONS, NATURES_CONGES, SERVICES_PLANNING_PRODUCTION, STATUTS_MOUVEMENT, type Role, type SessionUser } from "@shared/types";
 import { calculerHeures, weekKey } from "@shared/calculs";
 
 export const COMPTES_DEMO = [
@@ -96,6 +96,19 @@ export async function demoApi(path: string, method: string, body: any): Promise<
     return repo.setSortie(pt.id, new Date().toISOString());
   }
   if (p === "/pointeuse/periode") return repo.listMyPointagesBetween(u.email, url.searchParams.get("from")!, url.searchParams.get("to")!);
+  if (p === "/planning-production") {
+    if (!SERVICES_PLANNING_PRODUCTION.includes(norm(u.service))) throw new Err(403, "Accès non autorisé");
+    const from = url.searchParams.get("from")!;
+    const [y, m, d] = from.split("-").map(Number);
+    const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+    const du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
+    const au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
+    const lignes = (await repo.listPlanningProduction(du, au)).map((l) => {
+      const moi = l.id === u.employeeId;
+      return { ...l, moi, majore: moi ? l.majore : null };
+    });
+    return { du, au, lignes };
+  }
   if (p === "/recaps") return repo.listMyRecaps(u.email);
   if (p === "/heures") {
     const employee = u.employeeId ? await repo.getEmployee(u.employeeId) : null;

@@ -9,6 +9,7 @@ import type {
   Contrat,
   DemandeConge,
   Employee,
+  LignePlanningProduction,
   Mouvement,
   NouveauMouvement,
   NouvelleDemandeConge,
@@ -37,6 +38,13 @@ export interface Repository {
   setArrivee(id: string, iso: string): Promise<Pointage>;
   setSortie(id: string, iso: string): Promise<Pointage>;
   setPause(id: string, pause: string, commentaire: string): Promise<Pointage>;
+
+  /**
+   * Planning de production d'une semaine (lundi -> dimanche) : salarié(e)s actifs des services Production et
+   * Logistique, dans l'ordre du planning. `majore` est renseigné pour tout le monde : c'est la route qui le retire
+   * des lignes des collègues.
+   */
+  listPlanningProduction(du: string, au: string): Promise<LignePlanningProduction[]>;
 
   // Récapitulatif semaine
   /** Semaines déjà commencées, de la plus récente à la plus ancienne. */

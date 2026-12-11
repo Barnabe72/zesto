@@ -1,11 +1,14 @@
 // Calendrier mensuel de mes journées (remplace le bloc Calendrier Softr sur la table Pointeuse).
+// Services Production et Logistique : un second onglet affiche le planning de production de l'équipe.
 
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../api";
 import { Badge, Bouton, Chargement, EnTete, Erreur, Fenetre, useDonnees } from "../components/ui";
 import { ajouterJours, aujourdhuiParis, couleurEtiquette, dateLongue, heure, lundi, moisAnnee } from "../lib/format";
-import type { Pointage } from "@shared/types";
+import { PlanningProduction } from "../components/PlanningProduction";
+import { aRole, useSession } from "../session";
+import { SERVICES_PLANNING_PRODUCTION, type Pointage } from "@shared/types";
 
 const JOURS_COURTS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
@@ -18,6 +21,35 @@ function moisSuivant(d: string, n: number) {
 }
 
 export default function Planning() {
+  const { me } = useSession();
+  // Même règle que la route /planning-production (qui reste seule juge de l'accès)
+  const production = SERVICES_PLANNING_PRODUCTION.includes((me?.service ?? "").trim().toLocaleLowerCase("fr")) || aRole(me, "admin");
+  const [onglet, setOnglet] = useState<"moi" | "production">("moi");
+  if (!production) return <MonPlanning />;
+  return (
+    <>
+      <EnTete
+        titre={onglet === "moi" ? "Mon planning" : "Planning production"}
+        sousTitre={onglet === "moi" ? "Vos journées prévues et réalisées." : "Les horaires prévus de l'équipe, semaine par semaine."}
+      />
+      <div className="mb-5 flex gap-2" role="tablist" aria-label="Planning affiché">
+        {(
+          [
+            ["moi", "Mon planning"],
+            ["production", "Planning production"],
+          ] as const
+        ).map(([cle, libelle]) => (
+          <button key={cle} role="tab" aria-selected={onglet === cle} aria-pressed={onglet === cle} className="filtre" onClick={() => setOnglet(cle)}>
+            {libelle}
+          </button>
+        ))}
+      </div>
+      {onglet === "moi" ? <MonPlanning sansEnTete /> : <PlanningProduction />}
+    </>
+  );
+}
+
+function MonPlanning({ sansEnTete = false }: { sansEnTete?: boolean }) {
   const today = aujourdhuiParis();
   const [mois, setMois] = useState(() => premierDuMois(today));
   const debut = lundi(mois);
@@ -29,7 +61,7 @@ export default function Planning() {
 
   return (
     <>
-      <EnTete titre="Mon planning" sousTitre="Vos journées prévues et réalisées." />
+      {!sansEnTete && <EnTete titre="Mon planning" sousTitre="Vos journées prévues et réalisées." />}
       <div className="mb-4 flex items-center justify-between">
         <Bouton variant="secondaire" taille="sm" onClick={() => setMois(moisSuivant(mois, -1))} aria-label="Mois précédent">
           <ChevronLeft className="h-4 w-4" />

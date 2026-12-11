@@ -2,7 +2,7 @@
 // Activé avec DATA_PROVIDER=mock. Comptes de test : voir MOCK_ACCOUNTS dans le README.
 
 import type { Repository } from "./repository.js";
-import type { DemandeConge, Employee, Mouvement, Pointage } from "../../shared/types.js";
+import type { DemandeConge, Employee, JourPlanningProduction, LignePlanningProduction, Mouvement, Pointage } from "../../shared/types.js";
 import { parisToday } from "../time.js";
 import { grouperAnniversaires, moisJourNaissance, weekKey } from "../../shared/calculs.js";
 
@@ -175,6 +175,47 @@ export const mockRepository: Repository = {
   async listMyPointagesBetween(email, from, to) {
     return pointages.filter((p) => between(p.date, from, to) && p.emails.includes(email.toLowerCase())).map(strip);
   },
+  async listPlanningProduction(du) {
+    // Équipe fictive : les salarié(e)s Production / Logistique du jeu de test + quelques collègues inventés
+    const equipe = [
+      ...employees.filter((e) => ["Production", "Logistique"].includes((e.service ?? "").trim())).map((e) => ({ id: e.id, prenom: e.prenom, nom: e.nom, service: e.service })),
+      { id: "pp1", prenom: "Manon", nom: "Leroy", service: "Production" },
+      { id: "pp2", prenom: "Karim", nom: "Benali", service: "Production" },
+      { id: "pp3", prenom: "Julie", nom: "Fontaine", service: "Logistique" },
+      { id: "pp4", prenom: "Nicolas", nom: "Roux", service: "Production" },
+    ];
+    const activites = ["Production", "Conditionnement", "Logistique"];
+    return equipe.map((e, i): LignePlanningProduction => ({
+      id: e.id,
+      prenom: e.prenom,
+      nom: e.nom,
+      service: e.service,
+      photoUrl: null,
+      contratHeures: i === 2 ? 35 : i === 4 ? 24 : 39,
+      majore: (i % 2 === 0 ? 1 : -1) * (3 * 3600 + i * 25 * 60),
+      moi: false,
+      jours: Array.from({ length: 7 }, (_, j): JourPlanningProduction => {
+        const [y, m, d] = du.split("-").map(Number);
+        const date = new Date(Date.UTC(y, m - 1, d + j)).toISOString().slice(0, 10);
+        const vide = { date, existe: j < 6, etiquette: "Journée de travail", prevuArrivee: null, prevuSortie: null, pausePrevue: 0, activite: null, arrivee: null, sortie: null, commentaire: "" };
+        if (j >= 5) return vide;
+        if ((i + j) % 9 === 4) return { ...vide, etiquette: i % 2 ? "CP" : "RTT" };
+        if (i === 4 && j > 2) return vide; // temps partiel : fin de semaine non prévue
+        const debut = i === 3 ? 6 : 8;
+        return {
+          ...vide,
+          prevuArrivee: iso(debut, 0, date),
+          prevuSortie: iso(debut + 9, 45, date),
+          pausePrevue: 60,
+          activite: activites[(i + j) % 3],
+          arrivee: date < today ? iso(debut, (i * 3 + j) % 10, date) : date === today ? iso(debut, 2, date) : null,
+          sortie: date < today ? iso(debut + 9, 40 + ((i + j) % 15), date) : null,
+          commentaire: i === 1 && j === 1 ? "Livraison bouteilles à 10h" : i === 0 && j === 3 ? "Nettoyage cuve 4" : "",
+        };
+      }),
+    }));
+  },
+
   async getPointage(id) {
     return pointages.find((p) => p.id === id) ?? null;
   },
