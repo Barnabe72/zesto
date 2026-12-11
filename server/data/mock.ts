@@ -175,7 +175,8 @@ export const mockRepository: Repository = {
   async listMyPointagesBetween(email, from, to) {
     return pointages.filter((p) => between(p.date, from, to) && p.emails.includes(email.toLowerCase())).map(strip);
   },
-  async listPlanningProduction(du) {
+  async listPlanningProduction(du, au) {
+    const nbJours = Math.round((Date.parse(au) - Date.parse(du)) / 86_400_000) + 1;
     // Équipe fictive : les salarié(e)s Production / Logistique du jeu de test + quelques collègues inventés
     const equipe = [
       ...employees.filter((e) => ["Production", "Logistique"].includes((e.service ?? "").trim())).map((e) => ({ id: e.id, prenom: e.prenom, nom: e.nom, service: e.service })),
@@ -194,9 +195,11 @@ export const mockRepository: Repository = {
       contratHeures: i === 2 ? 35 : i === 4 ? 24 : 39,
       majore: (i % 2 === 0 ? 1 : -1) * (3 * 3600 + i * 25 * 60),
       moi: false,
-      jours: Array.from({ length: 7 }, (_, j): JourPlanningProduction => {
+      jours: Array.from({ length: nbJours }, (_, k): JourPlanningProduction => {
         const [y, m, d] = du.split("-").map(Number);
-        const date = new Date(Date.UTC(y, m - 1, d + j)).toISOString().slice(0, 10);
+        const jour = new Date(Date.UTC(y, m - 1, d + k));
+        const date = jour.toISOString().slice(0, 10);
+        const j = (jour.getUTCDay() + 6) % 7; // 0 = lundi
         const vide = { date, existe: j < 6, etiquette: "Journée de travail", prevuArrivee: null, prevuSortie: null, pausePrevue: 0, activite: null, arrivee: null, sortie: null, commentaire: "" };
         if (j >= 5) return vide;
         if ((i + j) % 9 === 4) return { ...vide, etiquette: i % 2 ? "CP" : "RTT" };

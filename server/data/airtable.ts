@@ -159,11 +159,17 @@ const PC = {
 const CACHE_PLANNING_MS = 60_000;
 const planningsProduction = new Map<string, { at: number; data: LignePlanningProduction[] }>();
 const ids = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string") : []);
-const joursDeLaSemaine = (du: string) =>
-  Array.from({ length: 7 }, (_, i) => {
-    const [y, m, d] = du.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
-  });
+/** Toutes les dates de la période, bornes incluses. */
+function joursDeLaPeriode(du: string, au: string): string[] {
+  const [y, m, d] = du.split("-").map(Number);
+  const jours: string[] = [];
+  for (let i = 0; i < 400; i++) {
+    const date = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+    if (date > au) break;
+    jours.push(date);
+  }
+  return jours;
+}
 
 // Cache des pointages du jour (vidé à chaque arrivée, pause ou sortie)
 const CACHE_POINTAGES_MS = 60_000;
@@ -265,8 +271,9 @@ export const airtableRepository: Repository = {
       .map((r) => toPointage(r, names));
   },
 
-  async listPlanningProduction(du, au) {
-    const enCache = planningsProduction.get(du);
+  async listPlanningProduction(du, au, email) {
+    const cle = `${du}|${au}|${email?.toLowerCase() ?? ""}`;
+    const enCache = planningsProduction.get(cle);
     if (enCache && Date.now() - enCache.at < CACHE_PLANNING_MS) return enCache.data;
     const [salaries, pointages, contrats] = await Promise.all([
       selectAll(RH(), T.salaries, {
@@ -275,7 +282,8 @@ export const airtableRepository: Repository = {
         parIdDeChamp: true,
       }),
       selectAll(RH(), T.pointeuse, {
-        filterByFormula: `AND(NOT(IS_BEFORE({Date}, ${str(du)})), NOT(IS_AFTER({Date}, ${str(au)})))`,
+        // Avec un e-mail : uniquement les journées de cette personne (même filtre que « Mon planning »)
+        filterByFormula: `AND(NOT(IS_BEFORE({Date}, ${str(du)})), NOT(IS_AFTER({Date}, ${str(au)}))${email ? `, ${emailFormula("E-mail", email)}` : ""})`,
         fields: Object.values(PP),
         parIdDeChamp: true,
       }),
@@ -324,7 +332,7 @@ export const airtableRepository: Repository = {
       });
     }
 
-    const semaine = joursDeLaSemaine(du);
+    const semaine = joursDeLaPeriode(du, au);
     const data = salaries
       .map((s, index) => ({ s, index, ordre: num(s.fields[PS.ordre]) }))
       // Tri par « Ordre planning » (vides à la fin, dans l'ordre d'origine)
@@ -354,8 +362,8 @@ export const airtableRepository: Repository = {
           ),
         };
       });
-    planningsProduction.clear();
-    planningsProduction.set(du, { at: Date.now(), data });
+    if (planningsProduction.size > 200) planningsProduction.clear();
+    planningsProduction.set(cle, { at: Date.now(), data });
     return data;
   },
 

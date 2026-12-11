@@ -169,14 +169,23 @@ api.get(
   wrap(async (req, res) => {
     const me = req.user!;
     if (!me.employeeId || !SERVICES_PLANNING_PRODUCTION.includes(norm(me.service))) throw httpError(403, "Accès non autorisé");
-    const { from } = req.query;
-    if (!isIsoDate(from)) throw httpError(400, "Semaine invalide");
-    // On repart toujours du lundi de la semaine demandée
-    const [y, m, d] = from.split("-").map(Number);
-    const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-    const du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
-    const au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
-    const lignes = (await repo.listPlanningProduction(du, au)).filter((l) => l.id === me.employeeId).map((l) => ({ ...l, moi: true }));
+    const { from, to } = req.query;
+    if (!isIsoDate(from)) throw httpError(400, "Période invalide");
+    let du = from;
+    let au: string;
+    if (to !== undefined) {
+      // Période libre (calendrier du mois)
+      if (!isIsoDate(to) || from > to) throw httpError(400, "Période invalide");
+      if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > 62) throw httpError(400, "Période trop longue");
+      au = to;
+    } else {
+      // Sans « to » : la semaine (lundi -> dimanche) contenant la date
+      const [y, m, d] = from.split("-").map(Number);
+      const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+      du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
+      au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
+    }
+    const lignes = (await repo.listPlanningProduction(du, au, me.email)).filter((l) => l.id === me.employeeId).map((l) => ({ ...l, moi: true }));
     const reponse: PlanningProduction = { du, au, lignes };
     res.json(reponse);
   }),

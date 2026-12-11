@@ -99,11 +99,16 @@ export async function demoApi(path: string, method: string, body: any): Promise<
   if (p === "/planning-production") {
     if (!u.employeeId || !SERVICES_PLANNING_PRODUCTION.includes(norm(u.service))) throw new Err(403, "Accès non autorisé");
     const from = url.searchParams.get("from")!;
-    const [y, m, d] = from.split("-").map(Number);
-    const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-    const du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
-    const au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
-    const lignes = (await repo.listPlanningProduction(du, au)).filter((l) => l.id === u.employeeId).map((l) => ({ ...l, moi: true }));
+    const to = url.searchParams.get("to");
+    let du = from;
+    let au = to ?? from;
+    if (!to) {
+      const [y, m, d] = from.split("-").map(Number);
+      const jour = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+      du = new Date(Date.UTC(y, m - 1, d - jour)).toISOString().slice(0, 10);
+      au = new Date(Date.UTC(y, m - 1, d - jour + 6)).toISOString().slice(0, 10);
+    }
+    const lignes = (await repo.listPlanningProduction(du, au, u.email)).filter((l) => l.id === u.employeeId).map((l) => ({ ...l, moi: true }));
     return { du, au, lignes };
   }
   if (p === "/recaps") return repo.listMyRecaps(u.email);

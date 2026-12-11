@@ -40,11 +40,11 @@ export interface Repository {
   setPause(id: string, pause: string, commentaire: string): Promise<Pointage>;
 
   /**
-   * Planning de production d'une semaine (lundi -> dimanche) : salarié(e)s actifs des services Production et
-   * Logistique, dans l'ordre du planning. Renvoie toute l'équipe : c'est la route qui ne garde que la ligne de la
-   * personne connectée.
+   * Planning de production d'une période (du -> au inclus) : salarié(e)s actifs des services Production et
+   * Logistique, dans l'ordre du planning, une journée par date. Avec `email`, seules les journées de cette personne
+   * sont lues. La route ne garde de toute façon que la ligne de la personne connectée.
    */
-  listPlanningProduction(du: string, au: string): Promise<LignePlanningProduction[]>;
+  listPlanningProduction(du: string, au: string, email?: string): Promise<LignePlanningProduction[]>;
 
   // Récapitulatif semaine
   /** Semaines déjà commencées, de la plus récente à la plus ancienne. */

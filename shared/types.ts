@@ -189,12 +189,12 @@ export interface LignePlanningProduction {
   contratHeures: number | null; // heures hebdomadaires du contrat couvrant la semaine
   majore: number | null; // secondes
   moi: boolean;
-  jours: JourPlanningProduction[]; // 7 jours, lundi -> dimanche
+  jours: JourPlanningProduction[]; // une journée par date de la période demandée
 }
 
 export interface PlanningProduction {
-  du: string; // lundi
-  au: string; // dimanche
+  du: string; // premier jour de la période
+  au: string; // dernier jour
   lignes: LignePlanningProduction[]; // uniquement la ligne de la personne connectée (0 ou 1)
 }
 
