@@ -22,6 +22,9 @@ const essais = new Map<string, number[]>(); // anti-force brute / anti-spam
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLocaleLowerCase("fr");
 const normEmail = (v: unknown) => String(v ?? "").trim().toLowerCase();
 const emailValide = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+/** Identifiant sans e-mail : compte « admin » ou tablette (« tablette1 », « tablette2 »). */
+const identifiantLocal = (e: string) =>
+  !e.includes("@") && (e === COMPTE_ADMIN || config.tablette1.includes(e) || config.tablette2.includes(e));
 
 /** Limite : `max` tentatives par `cle` sur 15 minutes. Renvoie false si dépassé. */
 function limiter(cle: string, max: number): boolean {
@@ -57,7 +60,7 @@ export async function buildSessionUser(email: string): Promise<SessionUser | nul
     email: e,
     employeeId: salarie ? emp!.id : null,
     nom: salarie ? emp!.nom : "",
-    prenom: salarie ? emp!.prenom : tablette ? emp?.prenom || "Tablette" : "Administrateur",
+    prenom: salarie ? emp!.prenom : tablette ? emp?.prenom || (roles.includes("tablette1") ? "Tablette 1" : "Tablette 2") : "Administrateur",
     service: salarie ? emp!.service?.trim() ?? null : null,
     roles,
   };
@@ -139,10 +142,13 @@ export function requireRole(...roles: Role[]) {
 
 // --- Connexion ---
 export async function login(req: Request, res: Response) {
-  const email = normEmail(req.body?.email);
+  let email = normEmail(req.body?.email);
+  // Identifiant sans e-mail : on ignore les espaces (« Tablette 1 » = « tablette1 »)
+  if (!email.includes("@")) email = email.replace(/\s+/g, "");
   const motDePasse = String(req.body?.motDePasse ?? "");
-  // « admin » : identifiant du compte administrateur local (sans adresse e-mail)
-  if (!(emailValide(email) || email === COMPTE_ADMIN) || !motDePasse) return res.status(400).json({ error: "E-mail et mot de passe obligatoires" });
+  // « admin », « tablette1 », « tablette2 » : identifiants locaux (sans adresse e-mail)
+  if (!email || !motDePasse) return res.status(400).json({ error: "Identifiant et mot de passe obligatoires" });
+  if (!(emailValide(email) || identifiantLocal(email))) return res.status(401).json({ error: "E-mail ou mot de passe incorrect" });
   if (!limiter(`login:${email}`, 8) || !limiter(`login-ip:${req.ip}`, 30)) {
     return res.status(429).json({ error: "Trop de tentatives. Réessayez dans 15 minutes ou réinitialisez votre mot de passe." });
   }

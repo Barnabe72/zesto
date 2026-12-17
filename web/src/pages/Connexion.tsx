@@ -121,7 +121,7 @@ function FormulaireConnexion({ onOublie }: { onOublie: (email: string) => void }
     <form onSubmit={envoyer} className="space-y-4">
       <div>
         <label htmlFor="email" className="etiquette-champ">
-          Adresse e-mail
+          Adresse e-mail ou identifiant
         </label>
         <input
           id="email"

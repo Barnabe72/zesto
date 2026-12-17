@@ -34,7 +34,7 @@ E-mail + mot de passe (`server/auth.ts`, `server/credentials.ts`, empreintes scr
 ## Rôles (repris des groupes Softr)
 - `backOffice` : service ∈ Export, R&D, Production, Fonctions supports, Supply, Qualité, Direction, Logistique, Communication, Marketing.
 - `distance` : service Commercial ou « Pointage distance = Oui » → pointe lui-même depuis la page Pointage.
-- `tablette1` / `tablette2` : pointeuses partagées dans l'entreprise (fiches « Tablette 1 » admin@latelierduferment.com et « Tablette 2 » b.romagne@gmail.com ; adresses aussi dans `TABLETTE1_EMAILS` / `TABLETTE2_EMAILS`). Un compte tablette ne voit que l'Accueil.
+- `tablette1` / `tablette2` : pointeuses partagées dans l'entreprise. Connexion avec l'identifiant `tablette1` / `tablette2` (sans e-mail, comme `admin` ; mot de passe défini depuis la page Comptes). Les anciennes adresses des fiches « Tablette 1 » admin@latelierduferment.com et « Tablette 2 » b.romagne@gmail.com (et `TABLETTE1_EMAILS` / `TABLETTE2_EMAILS`) restent des comptes tablette, mais n'apparaissent dans Comptes que si elles ont encore un mot de passe. Un compte tablette ne voit que l'Accueil.
 - Pages Pointage, Planning, Mes congés, Communication, Informations : groupes Back-office et Distance uniquement (comme Softr).
 - `direction` : service Direction → envoi de notifications manuelles.
 

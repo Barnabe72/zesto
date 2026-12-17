@@ -7,6 +7,10 @@ function list(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+// Identifiants de connexion des tablettes (pointeuses partagées), sans adresse e-mail
+export const IDENTIFIANT_TABLETTE1 = "tablette1";
+export const IDENTIFIANT_TABLETTE2 = "tablette2";
+
 export const config = {
   provider: (process.env.DATA_PROVIDER ?? "mock") as "airtable" | "mock",
   // LECTURE_SEULE=1 : aucune écriture dans Airtable (pour tester sur son ordinateur avec les vraies données)
@@ -21,8 +25,10 @@ export const config = {
     baseCommunication: process.env.AIRTABLE_BASE_COMMUNICATION ?? "app5CcPDLZ0u9dC3t",
     baseStock: process.env.AIRTABLE_BASE_STOCK ?? "appxfXvrTahNcLa3x",
   },
-  tablette1: list(process.env.TABLETTE1_EMAILS ?? "admin@latelierduferment.com,admin@latelierduferment.fr"),
-  tablette2: list(process.env.TABLETTE2_EMAILS ?? "b.romagne@gmail.com"),
+  // Chaque tablette se connecte avec un identifiant simple, sans e-mail (« tablette1 », « tablette2 »).
+  // Les adresses e-mail historiques (fiches Softr) restent reconnues comme comptes tablette.
+  tablette1: [...new Set([IDENTIFIANT_TABLETTE1, ...list(process.env.TABLETTE1_EMAILS ?? "admin@latelierduferment.com,admin@latelierduferment.fr")])],
+  tablette2: [...new Set([IDENTIFIANT_TABLETTE2, ...list(process.env.TABLETTE2_EMAILS ?? "b.romagne@gmail.com")])],
   // Comptes administrateurs : gestion des comptes et des mots de passe (page « Comptes »)
   admins: list(process.env.ADMIN_EMAILS ?? ""),
   smtp: {

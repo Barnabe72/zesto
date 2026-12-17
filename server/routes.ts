@@ -19,7 +19,7 @@ import {
   requireUser,
   smtpConfigure,
 } from "./auth.js";
-import { definirMotDePasse, infosCompte, noterInvitation, retirerMotDePasse, verifierRegle } from "./credentials.js";
+import { aUnMotDePasse, definirMotDePasse, infosCompte, noterInvitation, retirerMotDePasse, verifierRegle } from "./credentials.js";
 import { isIsoDate, parisToday } from "./time.js";
 import {
   NATURES_CONGES,
@@ -334,6 +334,9 @@ api.get(
       for (const email of [emp.email, emp.email2]) {
         const e = email?.trim().toLowerCase() ?? "";
         const tablette = config.tablette1.includes(e) || config.tablette2.includes(e);
+        // Tablettes : on se connecte avec « tablette1 » / « tablette2 ». Une ancienne adresse e-mail de tablette
+        // n'est listée que si elle a encore un mot de passe (pour pouvoir le retirer), sinon elle ferait doublon.
+        if (tablette && !aUnMotDePasse(e)) continue;
         const r: Role[] = [...(tablette ? [] : roles)];
         if (config.tablette1.includes(e)) r.push("tablette1");
         if (config.tablette2.includes(e)) r.push("tablette2");
@@ -341,8 +344,9 @@ api.get(
         ajouter(email, { nom, service, type: tablette ? "tablette" : "salarie", roles: r });
       }
     }
-    config.tablette1.forEach((e) => ajouter(e, { nom: "Tablette 1", service: null, type: "tablette", roles: ["tablette1"] }));
-    config.tablette2.forEach((e) => ajouter(e, { nom: "Tablette 2", service: null, type: "tablette", roles: ["tablette2"] }));
+    const tabletteVisible = (e: string) => !e.includes("@") || aUnMotDePasse(e);
+    config.tablette1.filter(tabletteVisible).forEach((e) => ajouter(e, { nom: "Tablette 1", service: null, type: "tablette", roles: ["tablette1"] }));
+    config.tablette2.filter(tabletteVisible).forEach((e) => ajouter(e, { nom: "Tablette 2", service: null, type: "tablette", roles: ["tablette2"] }));
     config.admins.forEach((e) => ajouter(e, { nom: "Administrateur", service: null, type: "admin", roles: ["admin"] }));
     const liste = [...comptes.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
     res.json({ smtp: smtpConfigure(), envoi: modeEnvoi(), comptes: liste });
