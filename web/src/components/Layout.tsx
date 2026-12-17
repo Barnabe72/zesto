@@ -3,6 +3,8 @@
 // Secondaire : Informations. Menu utilisateur : Votre compte, Déconnexion.
 // Comme dans Softr, les pages autres que l'Accueil sont réservées aux groupes Back-office et Distance :
 // les tablettes ne voient que l'Accueil.
+// Tablettes (pointeuses partagées) : ni barre latérale ni barre d'onglets, seulement un bandeau en haut
+// avec le logo et une déconnexion à confirmer (pour éviter qu'un salarié déconnecte la tablette par erreur).
 
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -157,7 +159,48 @@ function MenuUtilisateur() {
   );
 }
 
+/** Déconnexion de la tablette : un premier appui demande confirmation pendant 5 secondes. */
+function DeconnexionTablette() {
+  const [confirmer, setConfirmer] = useState(false);
+  useEffect(() => {
+    if (!confirmer) return;
+    const t = setTimeout(() => setConfirmer(false), 5000);
+    return () => clearTimeout(t);
+  }, [confirmer]);
+  return (
+    <button
+      type="button"
+      onClick={() => (confirmer ? deconnexion() : setConfirmer(true))}
+      className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${
+        confirmer ? "bg-accent-600 text-white" : "text-nuit-texte hover:bg-white/[0.08]"
+      }`}
+    >
+      <LogOut className="h-4 w-4" aria-hidden />
+      {confirmer ? "Confirmer la déconnexion" : "Déconnexion"}
+    </button>
+  );
+}
+
+/** Mise en page des tablettes : bandeau en haut, pas de navigation (elles ne voient que l'Accueil). */
+function LayoutTablette({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-nuit px-4 py-3 sm:px-6">
+        <Logo />
+        <DeconnexionTablette />
+      </header>
+      <main className="mx-auto w-full min-w-0 max-w-[1120px] px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pt-8">{children}</main>
+    </div>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
+  const { me } = useSession();
+  if (me && aRole(me, "tablette1", "tablette2")) return <LayoutTablette>{children}</LayoutTablette>;
+  return <LayoutComplet>{children}</LayoutComplet>;
+}
+
+function LayoutComplet({ children }: { children: ReactNode }) {
   const { me } = useSession();
   const [plus, setPlus] = useState(false);
   const location = useLocation();
