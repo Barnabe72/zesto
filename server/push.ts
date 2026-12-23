@@ -57,6 +57,11 @@ export function unsubscribe(endpoint: string) {
   subs = subs.filter((s) => s.subscription.endpoint !== endpoint);
   save();
 }
+/** Désabonne tous les appareils d'un compte (accès retiré). */
+export function unsubscribeAll(email: string) {
+  subs = subs.filter((s) => s.email !== email.trim().toLowerCase());
+  save();
+}
 export function isSubscribed(email: string) {
   return subs.some((s) => s.email === email.toLowerCase());
 }

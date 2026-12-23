@@ -404,7 +404,7 @@ api.post(
   }),
 );
 
-// Retirer l'accès : supprime le mot de passe et déconnecte tous les appareils du compte
+// Retirer l'accès : remet le compte à zéro, déconnecte tous ses appareils et coupe leurs notifications
 api.post(
   "/admin/comptes/retirer",
   requireRole("admin"),
@@ -413,6 +413,7 @@ api.post(
     if (!email) throw httpError(400, "E-mail manquant");
     if (email === req.user!.email) throw httpError(400, "Vous ne pouvez pas retirer votre propre accès.");
     retirerMotDePasse(email);
+    push.unsubscribeAll(email);
     oublierSession(email);
     res.json({ ok: true, ...infosCompte(email) });
   }),

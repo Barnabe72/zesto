@@ -557,8 +557,8 @@ function Gerer({
               chargement={occupe === "retirer"}
               onClick={() =>
                 executer("retirer", async () => {
-                  majCompte(c.email, infosDe(await api<Partial<CompteAdmin>>("/admin/comptes/retirer", { json: { email: c.email } })));
-                  toast("succes", "Mot de passe retiré");
+                  majCompte(c.email, { ...infosDe(await api<Partial<CompteAdmin>>("/admin/comptes/retirer", { json: { email: c.email } })), notifications: false });
+                  toast("succes", "Accès retiré");
                   onFermer();
                 })
               }
@@ -693,7 +693,7 @@ function Gerer({
 
       {c && vue === "retirer" && (
         <p className="m-0 text-sm">
-          Le mot de passe de <b>{c.email}</b> sera supprimé et tous ses appareils déconnectés.
+          Le mot de passe de <b>{c.email}</b> sera supprimé, tous ses appareils déconnectés et leurs notifications coupées.
           {c.type === "salarie" && " Pour couper définitivement l'accès, passez aussi sa fiche en « Non actif » dans Airtable : sinon, un nouveau lien pourra lui être envoyé."}
         </p>
       )}

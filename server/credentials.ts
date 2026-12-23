@@ -74,9 +74,9 @@ export async function verifierMotDePasse(email: string, motDePasse: string): Pro
 
 export const aUnMotDePasse = (email: string) => !!store[cle(email)]?.empreinte;
 
-/** Retire le mot de passe : le compte devra refaire « Première connexion », toutes ses sessions sont fermées. */
+/** Remet le compte à zéro (mot de passe, dates, invitation). `modifieLe` est gardé : il ferme toutes les sessions ouvertes. */
 export function retirerMotDePasse(email: string) {
-  store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date().toISOString(), derniereConnexion: store[cle(email)]?.derniereConnexion, vuLe: store[cle(email)]?.vuLe };
+  store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date().toISOString() };
   sauver();
 }
 
