@@ -69,8 +69,34 @@
   .filtre[aria-pressed="true"] {
     @apply border-nuit bg-nuit text-white;
   }
+  /* Bulles de fermentation du bandeau de bienvenue */
+  .bulle {
+    @apply absolute rounded-full border border-white/30;
+    bottom: -28px;
+    animation: bulle-monte linear infinite;
+  }
   .pb-safe {
     padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+  }
+}
+
+@keyframes bulle-monte {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(8px, -200px) scale(1);
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate(-4px, -400px) scale(1.1);
+    opacity: 0;
   }
 }
 

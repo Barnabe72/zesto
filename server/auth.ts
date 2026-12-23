@@ -211,12 +211,13 @@ export async function envoyerLien(email: string, lien: string, prenom?: string) 
   await transport.sendMail({
     from: config.smtp.from,
     to: email,
-    subject: "Votre accès à ZESTO, le portail de L'atelier du ferment",
-    text: `${bonjour}\n\nVoici votre lien pour créer (ou réinitialiser) votre mot de passe ZESTO, le portail salarié(e)s de L'atelier du ferment (valable 30 jours, utilisable une seule fois) :\n${lien}\n\nEnsuite, installez l'application sur votre téléphone : la page vous guide.\nPour vous connecter : votre adresse e-mail (${email}) et le mot de passe choisi.\n\nLien expiré ou mot de passe oublié : contactez votre administrateur.`,
+    subject: "Bienvenue sur ZESTO, l'application de L'atelier du ferment",
+    text: `${bonjour}\n\nBienvenue sur ZESTO, l'application de L'atelier du ferment ! Voici votre lien pour créer (ou réinitialiser) votre mot de passe (valable 30 jours, utilisable une seule fois) :\n${lien}\n\nEnsuite, installez l'application sur votre téléphone : la page vous guide.\nPour vous connecter : votre adresse e-mail (${email}) et le mot de passe choisi.\n\nLien expiré ou mot de passe oublié : contactez votre administrateur.`,
     html: gabarit(
       [
         echapper(bonjour),
-        "Voici votre lien pour créer (ou réinitialiser) votre mot de passe <b>ZESTO</b>, le portail salarié(e)s de L'atelier du ferment : pointage, planning, congés et communication interne.",
+        "Bienvenue sur <b>ZESTO</b>, l'application de L'atelier du ferment : pointage, planning, congés et actualités, tout est au même endroit.",
+        "Voici votre lien pour créer (ou réinitialiser) votre mot de passe.",
         "Ensuite, installez l'application sur votre téléphone : la page vous guide.",
         `Pour vous connecter : votre adresse e-mail (<b>${echapper(email)}</b>) et le mot de passe choisi.`,
       ],
@@ -295,7 +296,8 @@ export async function verifierLien(req: Request, res: Response) {
   const r = await lireLien(String(req.body?.token ?? ""));
   if ("error" in r) return res.status(r.status).json({ error: r.error });
   const user = await buildSessionUser(r.email);
-  res.json({ email: r.email, prenom: user?.prenom || null });
+  // `nouveau` : premier mot de passe (message de bienvenue), sinon simple réinitialisation
+  res.json({ email: r.email, prenom: user?.prenom || null, nouveau: !aUnMotDePasse(r.email) });
 }
 
 /** Définit le mot de passe à partir du lien reçu par e-mail, puis connecte le salarié. */
