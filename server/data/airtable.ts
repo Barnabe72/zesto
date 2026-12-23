@@ -89,12 +89,15 @@ function toEmployee(r: AirtableRecord, responsableName: string | null = null): E
     securiteStricte: bool(f["Ne doit jamais être seul(e) (Sécurité stricte)"]),
     cumulHeuresMajorees: num(f["Cumul de Compteur d'heure majoré"]),
     cumulHeuresMajoreesCadre: num(f["Cumul de Compteur d'heure majoré Cadre"]),
+    envoiEnAttente: bool(f[CHAMP_ENVOI_INVITATION]),
     creeLe: r.createdTime ?? null,
   };
 }
 
 // Champ de la fiche Salarié(e)s lu par l'automatisation Airtable « lien magique » (envoi Gmail)
 const CHAMP_LIEN_MAGIQUE = "Lien magic Zesto";
+// Case qui déclenche l'envoi ; l'automatisation la décoche une fois l'e-mail parti
+const CHAMP_ENVOI_INVITATION = "Envoyé l'invitation";
 
 function toPointage(r: AirtableRecord, names: Map<string, string>): Pointage {
   const f = r.fields;
@@ -201,18 +204,18 @@ export const airtableRepository: Repository = {
     return records[0] ? toEmployee(records[0]) : null;
   },
 
-  async listActiveEmployees() {
+  async listActiveEmployees(frais) {
+    if (frais) employeeCache = null;
     return (await allEmployees()).filter((r) => text(r.fields["Statut"]).toLowerCase() === "actif").map((r) => toEmployee(r));
   },
 
-  async ecrireLienMagique(employeeId, lien, relancer) {
-    const actuel = relancer ? text((await find(RH(), T.salaries, employeeId)).fields[CHAMP_LIEN_MAGIQUE]) : "";
-    if (actuel) {
-      // Vider puis remplir : l'automatisation « l'entrée correspond aux conditions » se déclenche à nouveau
-      await update(RH(), T.salaries, employeeId, { [CHAMP_LIEN_MAGIQUE]: null });
+  async ecrireLienMagique(employeeId, lien, envoyer) {
+    if (envoyer && bool((await find(RH(), T.salaries, employeeId)).fields[CHAMP_ENVOI_INVITATION])) {
+      // Case restée cochée (envoi précédent en échec) : la décocher pour que l'automatisation se déclenche à nouveau
+      await update(RH(), T.salaries, employeeId, { [CHAMP_ENVOI_INVITATION]: false });
       await new Promise((r) => setTimeout(r, 1500));
     }
-    await update(RH(), T.salaries, employeeId, { [CHAMP_LIEN_MAGIQUE]: lien });
+    await update(RH(), T.salaries, employeeId, { [CHAMP_LIEN_MAGIQUE]: lien, ...(envoyer ? { [CHAMP_ENVOI_INVITATION]: true } : {}) });
     employeeCache = null;
   },
 

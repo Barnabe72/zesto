@@ -11,7 +11,7 @@ import { SignJWT, jwtVerify } from "jose";
 import nodemailer from "nodemailer";
 import { config, SERVICES_BACK_OFFICE } from "./config.js";
 import { repo } from "./data/index.js";
-import { aUnMotDePasse, changeLe, definirMotDePasse, noterConnexion, verifierMotDePasse, verifierRegle } from "./credentials.js";
+import { aUnMotDePasse, changeLe, definirMotDePasse, noterActivite, noterConnexion, verifierMotDePasse, verifierRegle } from "./credentials.js";
 import type { Role, SessionUser } from "../shared/types.js";
 
 const key = new TextEncoder().encode(config.sessionSecret);
@@ -127,6 +127,7 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
     const user = await cachedUser(email);
     if (!user) return res.status(401).json({ error: "Accès retiré" });
     req.user = user;
+    noterActivite(email);
     next();
   } catch {
     res.status(401).json({ error: "Session expirée" });
@@ -235,11 +236,12 @@ export function modeEnvoi(): "email" | "airtable" | null {
 
 /**
  * Transmet un lien magique au salarié : par e-mail si le SMTP est configuré, sinon en l'écrivant dans sa fiche
- * Salarié(e)s (champ « Lien magic Zesto ») pour que l'automatisation Airtable l'envoie avec Gmail.
+ * Salarié(e)s (champ « Lien magic Zesto »). `envoyer` : coche aussi « Envoyé l'invitation », ce qui fait partir l'e-mail
+ * (automatisation Airtable, Gmail) ; sans `envoyer`, simple renouvellement silencieux du lien.
  * Le lien est créé pour l'adresse « E-mail » de la fiche (celle à qui l'automatisation écrit).
  * Renvoie l'adresse du compte concerné, ou null si rien n'a pu être transmis.
  */
-export async function transmettreLien(email: string, relancer = true): Promise<{ via: "email" | "airtable"; email: string } | null> {
+export async function transmettreLien(email: string, envoyer = true): Promise<{ via: "email" | "airtable"; email: string } | null> {
   const mode = modeEnvoi();
   if (mode === "email") {
     const user = await buildSessionUser(email);
@@ -251,7 +253,7 @@ export async function transmettreLien(email: string, relancer = true): Promise<{
     if (!emp) return null;
     const compte = emp.email?.trim().toLowerCase() || email;
     const lien = await creerLienMotDePasse(compte, DUREES_LIEN.invitationAirtable);
-    await repo.ecrireLienMagique(emp.id, lien, relancer);
+    await repo.ecrireLienMagique(emp.id, lien, envoyer);
     return { via: "airtable", email: compte };
   }
   return null;
@@ -305,6 +307,7 @@ export async function definirDepuisLien(req: Request, res: Response) {
 
   liensUtilises.set(r.jti, r.exp);
   await definirMotDePasse(r.email, req.body.motDePasse);
+  noterConnexion(r.email);
   userCache.delete(r.email);
   await ouvrirSession(res, r.email);
   res.json({ ok: true, email: r.email });

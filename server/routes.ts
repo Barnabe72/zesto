@@ -19,7 +19,7 @@ import {
   requireUser,
   smtpConfigure,
 } from "./auth.js";
-import { aUnMotDePasse, definirMotDePasse, infosCompte, noterInvitation, retirerMotDePasse, verifierRegle } from "./credentials.js";
+import { aUnMotDePasse, definirMotDePasse, infosCompte, noterEnvoi, retirerMotDePasse, verifierRegle } from "./credentials.js";
 import { isIsoDate, parisToday } from "./time.js";
 import {
   NATURES_CONGES,
@@ -34,7 +34,7 @@ import {
 import { calculerHeures, weekKey } from "../shared/calculs.js";
 import { LectureSeuleError } from "./airtable/client.js";
 import * as push from "./push.js";
-import { aInviter, erreursLien } from "./invitations.js";
+import { erreursLien } from "./invitations.js";
 
 const DEMARRAGE = new Date().toISOString();
 
@@ -317,14 +317,24 @@ async function compteAutorise(email: unknown) {
 api.get(
   "/admin/comptes",
   requireRole("admin"),
-  wrap(async (_req, res) => {
+  wrap(async (req, res) => {
     const comptes = new Map<string, CompteAdmin>();
-    const ajouter = (email: string | null, c: Omit<CompteAdmin, "email" | "motDePasseLe" | "derniereConnexion" | "invitationLe" | "lienErreur">) => {
+    const ajouter = (email: string | null, c: Pick<CompteAdmin, "nom" | "service" | "type" | "roles"> & Partial<CompteAdmin>) => {
       const e = email?.trim().toLowerCase();
       if (!e || comptes.has(e)) return;
-      comptes.set(e, { email: e, ...c, ...infosCompte(e), lienErreur: erreursLien.get(e) ?? null });
+      comptes.set(e, {
+        ficheId: null,
+        principal: true,
+        prenom: "",
+        envoiEnAttente: false,
+        ...c,
+        email: e,
+        ...infosCompte(e),
+        notifications: push.isSubscribed(e),
+        lienErreur: erreursLien.get(e) ?? null,
+      });
     };
-    for (const emp of await repo.listActiveEmployees()) {
+    for (const emp of await repo.listActiveEmployees(req.query.frais === "1")) {
       const service = emp.service?.trim() || null;
       const roles: Role[] = [];
       if (SERVICES_BACK_OFFICE.some((x) => norm(x) === norm(service))) roles.push("backOffice");
@@ -341,7 +351,17 @@ api.get(
         if (config.tablette1.includes(e)) r.push("tablette1");
         if (config.tablette2.includes(e)) r.push("tablette2");
         if (config.admins.includes(e)) r.push("admin");
-        ajouter(email, { nom, service, type: tablette ? "tablette" : "salarie", roles: r });
+        const principal = email === (emp.email ?? emp.email2);
+        ajouter(email, {
+          ficheId: emp.id,
+          principal,
+          prenom: emp.prenom,
+          nom,
+          service,
+          type: tablette ? "tablette" : "salarie",
+          roles: r,
+          envoiEnAttente: principal && !!emp.envoiEnAttente,
+        });
       }
     }
     const tabletteVisible = (e: string) => !e.includes("@") || aUnMotDePasse(e);
@@ -362,35 +382,11 @@ api.post(
     if (req.body?.envoyer) {
       const r = await transmettreLien(email);
       if (r) {
-        noterInvitation(r.email);
+        noterEnvoi(r.email);
         return res.json({ envoye: true, via: r.via, email: r.email, ...infosCompte(r.email) });
       }
     }
     res.json({ envoye: false, lien: await creerLienMotDePasse(email, DUREES_LIEN.invitation) });
-  }),
-);
-
-// Invitation groupée : tous les salarié(e)s actifs sans mot de passe et jamais invités (une seule adresse par fiche)
-api.post(
-  "/admin/comptes/inviter",
-  requireRole("admin"),
-  wrap(async (_req, res) => {
-    if (!modeEnvoi()) throw httpError(400, "Aucun envoi n'est possible : configurez l'e-mail ou désactivez la lecture seule.");
-    const envoyes: { email: string; invitationLe: string | null }[] = [];
-    const echecs: string[] = [];
-    for (const emp of await aInviter()) {
-      const email = (emp.email ?? emp.email2)!.trim().toLowerCase();
-      try {
-        const r = await transmettreLien(email);
-        if (!r) throw new Error("rien n'a pu être transmis");
-        noterInvitation(r.email);
-        envoyes.push({ email: r.email, invitationLe: infosCompte(r.email).invitationLe });
-      } catch (e) {
-        console.error(`[invitation] ${email} :`, (e as Error).message);
-        echecs.push(email);
-      }
-    }
-    res.json({ envoyes, echecs });
   }),
 );
 

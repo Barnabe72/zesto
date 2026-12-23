@@ -44,6 +44,9 @@ const employees: Employee[] = [
   base({ id: "emp2", prenom: "Hugo", nom: "Petit", email: "hugo@exemple.fr", service: "Commercial", poste: "Commercial", pointageDistance: true, dateNaissance: md(1) }),
   base({ id: "emp3", prenom: "Inès", nom: "Moreau", email: "ines@exemple.fr", service: "Communication", poste: "Responsable ", fermerSeul: true }),
   base({ id: "emp4", prenom: "Tom", nom: "Garnier", email: "tom@exemple.fr", service: "Logistique", poste: "Agent ", securiteStricte: true }),
+  base({ id: "emp5", prenom: "Nora", nom: "Lefèvre", email: "nora@exemple.fr", email2: "nora.perso@exemple.fr", service: "Commercial", poste: "Commercial" }),
+  base({ id: "emp6", prenom: "Paul", nom: "Girard", email: "paul@exemple.fr", service: "Production", poste: "Agent " }),
+  base({ id: "emp7", prenom: "Sofia", nom: "Marchand", email: "sofia@exemple.fr", service: "Qualité", poste: "Responsable " }),
 ];
 
 const iso = (h: number, m: number, date = today) => new Date(`${date}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00+01:00`).toISOString();
@@ -138,9 +141,15 @@ for (const e of employees) e.creeLe ??= "2026-01-01T08:00:00.000Z";
 export const liensMagiquesMock = new Map<string, string>();
 
 export const mockRepository: Repository = {
-  async ecrireLienMagique(employeeId, lien, relancer) {
+  async ecrireLienMagique(employeeId, lien, envoyer) {
+    // Comme l'automatisation Airtable : la case se décoche quelques secondes après l'envoi
+    const emp = employees.find((e) => e.id === employeeId);
+    if (emp && envoyer) {
+      emp.envoiEnAttente = true;
+      setTimeout(() => (emp.envoiEnAttente = false), 3000);
+    }
     liensMagiquesMock.set(employeeId, lien);
-    console.log(`[mock] Lien magic Zesto de ${employeeId}${relancer ? "" : " (renouvelé)"} : ${lien}`);
+    console.log(`[mock] Lien magic Zesto de ${employeeId}${envoyer ? " (e-mail demandé)" : " (renouvelé)"} : ${lien}`);
   },
 
   async findEmployeeByEmail(email) {

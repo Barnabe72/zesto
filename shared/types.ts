@@ -33,6 +33,7 @@ export interface Employee {
   prioritaireOuverture: boolean;
   remplacantOuverture: boolean;
   securiteStricte: boolean;
+  envoiEnAttente?: boolean; // case « Envoyé l'invitation » cochée : l'automatisation Airtable n'a pas encore envoyé l'e-mail
   creeLe?: string | null; // ISO, création de la fiche (sert au lien magique automatique)
   cumulHeuresMajorees: number | null; // en secondes
   cumulHeuresMajoreesCadre: number | null; // en secondes
@@ -206,6 +207,9 @@ export const PAUSE_OPTIONS = ["0", ...Array.from({ length: 30 }, (_, i) => Strin
 /** Ligne de la page « Comptes » (administrateurs). */
 export interface CompteAdmin {
   email: string;
+  ficheId: string | null; // fiche Salarié(e)s : une personne peut avoir deux adresses, donc deux comptes
+  principal: boolean; // adresse « E-mail » de la fiche, celle qui reçoit les invitations
+  prenom: string;
   nom: string;
   service: string | null;
   type: "salarie" | "tablette" | "admin";
@@ -213,5 +217,9 @@ export interface CompteAdmin {
   motDePasseLe: string | null; // ISO, date de création / dernier changement ; null = pas de mot de passe
   derniereConnexion: string | null; // ISO
   invitationLe: string | null; // ISO, dernière invitation / lien magique écrit (seulement tant qu'il n'y a pas de mot de passe)
+  envoiLe: string | null; // ISO, dernier e-mail d'invitation demandé depuis ZESTO
+  envoiEnAttente: boolean; // e-mail demandé mais pas encore parti (automatisation Airtable)
+  vuLe: string | null; // ISO, dernière utilisation de ZESTO (à une heure près)
+  notifications: boolean; // au moins un appareil abonné aux notifications
   lienErreur?: string | null; // dernière erreur d'écriture du lien magique dans Airtable
 }

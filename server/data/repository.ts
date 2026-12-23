@@ -22,12 +22,13 @@ export interface Repository {
   findEmployeeByEmail(email: string): Promise<Employee | null>;
   getEmployee(id: string): Promise<Employee | null>;
   /** Salarié(e)s au statut « Actif » (page « Comptes » des administrateurs). */
-  listActiveEmployees(): Promise<Employee[]>;
+  /** `frais` : relit les fiches sans passer par le cache. */
+  listActiveEmployees(frais?: boolean): Promise<Employee[]>;
   /**
-   * Écrit le lien magique dans la fiche. `relancer` : le vide d'abord s'il est déjà rempli, pour que l'automatisation
-   * Airtable reparte ; sans `relancer`, simple remplacement (renouvellement silencieux d'un lien qui va expirer).
+   * Écrit le lien magique dans la fiche. `envoyer` : coche aussi « Envoyé l'invitation », l'automatisation Airtable
+   * envoie l'e-mail puis décoche la case ; sans `envoyer`, simple remplacement (renouvellement silencieux du lien).
    */
-  ecrireLienMagique(employeeId: string, lien: string, relancer: boolean): Promise<void>;
+  ecrireLienMagique(employeeId: string, lien: string, envoyer: boolean): Promise<void>;
   listBirthdays(today: string): Promise<Anniversaires>;
 
   // Pointeuse (les e-mails servent aux contrôles d'accès et aux notifications, jamais envoyés au front)

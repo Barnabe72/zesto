@@ -20,6 +20,8 @@ interface Entree {
   empreinte: string; // base64 ("" = accès retiré)
   modifieLe: string; // ISO : les sessions ouvertes avant cette date sont refusées
   derniereConnexion?: string; // ISO
+  vuLe?: string; // ISO : dernière utilisation de ZESTO (à une heure près)
+  envoiLe?: string; // ISO : dernier e-mail d'invitation demandé depuis la page Comptes
   invitationLe?: string; // ISO : dernière invitation envoyée par e-mail (tant qu'aucun mot de passe n'est choisi)
 }
 
@@ -54,6 +56,7 @@ export async function definirMotDePasse(email: string, motDePasse: string) {
     empreinte: empreinte.toString("base64"),
     modifieLe: new Date().toISOString(),
     derniereConnexion: avant?.derniereConnexion,
+    vuLe: avant?.vuLe,
   };
   sauver();
 }
@@ -73,14 +76,22 @@ export const aUnMotDePasse = (email: string) => !!store[cle(email)]?.empreinte;
 
 /** Retire le mot de passe : le compte devra refaire « Première connexion », toutes ses sessions sont fermées. */
 export function retirerMotDePasse(email: string) {
-  store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date().toISOString(), derniereConnexion: store[cle(email)]?.derniereConnexion };
+  store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date().toISOString(), derniereConnexion: store[cle(email)]?.derniereConnexion, vuLe: store[cle(email)]?.vuLe };
   sauver();
 }
 
 export function noterConnexion(email: string) {
   const e = store[cle(email)];
   if (!e) return;
-  e.derniereConnexion = new Date().toISOString();
+  e.derniereConnexion = e.vuLe = new Date().toISOString();
+  sauver();
+}
+
+/** Note l'utilisation de ZESTO, au plus une fois par heure (une session reste ouverte des semaines sans nouvelle connexion). */
+export function noterActivite(email: string) {
+  const e = store[cle(email)];
+  if (!e || (e.vuLe && Date.now() - Date.parse(e.vuLe) < 3_600_000)) return;
+  e.vuLe = new Date().toISOString();
   sauver();
 }
 
@@ -89,6 +100,13 @@ export function noterInvitation(email: string) {
   const e = store[cle(email)];
   if (e) e.invitationLe = new Date().toISOString();
   else store[cle(email)] = { sel: "", empreinte: "", modifieLe: new Date(0).toISOString(), invitationLe: new Date().toISOString() };
+  sauver();
+}
+
+/** Note l'e-mail d'invitation demandé par un administrateur (en plus du lien écrit). */
+export function noterEnvoi(email: string) {
+  noterInvitation(email);
+  store[cle(email)].envoiLe = store[cle(email)].invitationLe;
   sauver();
 }
 
@@ -101,6 +119,8 @@ export function infosCompte(email: string) {
   return {
     motDePasseLe: e?.empreinte ? e.modifieLe : null,
     derniereConnexion: e?.derniereConnexion ?? null,
+    vuLe: e?.vuLe ?? e?.derniereConnexion ?? null,
+    envoiLe: e?.envoiLe ?? null,
     invitationLe: e && !e.empreinte ? e.invitationLe ?? null : null,
   };
 }
